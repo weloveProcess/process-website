@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>양식 받기 — PROCESS</title>
+<meta name="description" content="프로세스 스튜디오의 일정 · 훈련 내보내기와 같은 모양의 PPT 양식. 주간 일정, 월간 일정, 훈련 세션, 훈련 계획서를 받아 고쳐 쓰세요.">
+<meta name="theme-color" content="#F5F5F0">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="canonical" href="https://processfootball.com/forms/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PROCESS">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="양식 받기 — PROCESS">
+<meta property="og:description" content="주간 · 월간 일정, 훈련 세션, 훈련 계획서 PPT 양식을 받아 쓰세요.">
+<meta property="og:url" content="https://processfootball.com/forms/">
+<meta property="og:image" content="https://processfootball.com/forms/process-weekly.jpg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/assets/site.css?v=3">
+<style>
+  /* 양식 받기(2026-12-02) — 일정 · 훈련 PPT 양식 네 개. 파일은 이 폴더(/forms/)에 같이 둔다. */
+  .fm-main{padding-bottom:96px}
+  .fm-hd{padding:64px 0 0}
+  .fm-k{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--accent)}
+  .fm-hd h1{margin-top:10px;font-size:clamp(38px,6vw,52px);font-weight:900}
+  .fm-hd h1 + p{margin-top:14px;max-width:56ch;color:var(--soft)}
+  .fm-group h2{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:48px 0 16px;font-size:22px}
+  .fm-group h2 small{font-size:14px;font-weight:500;color:var(--dim)}
+  .fm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+  .fm-card{display:flex;flex-direction:column;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .fm-shot{aspect-ratio:1123/794;background:#fff;border-bottom:1px solid var(--line)}
+  .fm-shot img{width:100%;height:100%;object-fit:cover}
+  .fm-body{display:flex;flex-direction:column;gap:6px;flex:1;padding:22px 24px 24px}
+  .fm-meta{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.06em;color:var(--dim)}
+  .fm-body h3{font-size:20px;font-weight:800;letter-spacing:-.035em}
+  .fm-body h3 + p{font-size:15px;line-height:1.65;color:var(--soft)}
+  .fm-dl{align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin-top:auto;padding:10px 22px;border-radius:999px;background:var(--ink);color:#fff;font-size:15px;font-weight:700;transition:transform .15s}
+  .fm-body h3 + p + .fm-dl{margin-top:14px}
+  .fm-dl:hover{transform:translateY(-1px)}
+  .fm-how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px;margin-top:64px;padding-top:8px;border-top:1px solid var(--line)}
+  .fm-how div{padding:24px 0 0}
+  .fm-how .n{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent)}
+  .fm-how h3{margin-top:6px;font-size:17px;font-weight:700}
+  .fm-how p{margin-top:6px;font-size:14.5px;line-height:1.65;color:var(--soft)}
+  .fm-cta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px;margin-top:64px;padding:32px 36px;border-radius:var(--r);background:var(--deep);color:#fff}
+  .fm-cta h2{font-size:clamp(20px,3vw,26px);font-weight:800;line-height:1.35}
+  .fm-cta p{margin-top:6px;font-size:15px;color:rgba(255,255,255,.78)}
+  .fm-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 24px;border-radius:999px;background:var(--volt);color:var(--ink);font-size:15px;font-weight:700}
+  @media(max-width:760px){
+    .fm-hd{padding-top:40px}
+    .fm-group h2{padding-top:36px;font-size:20px}
+    .fm-grid{grid-template-columns:minmax(0,1fr);gap:18px}
+    .fm-body{padding:18px 18px 20px}
+    .fm-dl{align-self:stretch}
+    .fm-how{grid-template-columns:minmax(0,1fr);margin-top:48px}
+    .fm-cta{margin-top:48px;padding:26px 22px}
+    .fm-cta a{width:100%}
+  }
+</style>
+<link rel="stylesheet" href="/assets/shell.css?v=21">
+<link rel="stylesheet" href="/assets/mobile.css?v=1">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 바로가기</a>
+<!--shell:hd current=studio-->
+<header class="site-hd">
+  <div class="wrap nav">
+    <a class="brand wm" href="/" aria-label="PROCESS 홈"><b>PRO</b><i>CESS</i></a>
+    <nav class="nav-links" id="nav" aria-label="주 메뉴">
+      <a href="/textbook/">교과서</a>
+      <a href="/library/?t=hub">축구지식허브</a>
+      <a href="https://process-letter.netlify.app/">프로세스 레터 ↗</a>
+      <a href="/studio/" aria-current="page">스튜디오 소개</a>
+      <a href="https://marpple.shop/kr/PROCESS" target="_blank" rel="noopener noreferrer" title="공식 굿즈샵 (새 탭)">굿즈샵 ↗</a>
+      
+      <button class="hd-news" type="button" data-news data-kakao="https://open.kakao.com/o/g2C0rcDg" data-insta="https://www.instagram.com/process_football/">소식 받기</button>
+    </nav>
+    <a class="hd-studio" href="https://studio.processfootball.com/" target="_blank" rel="noopener noreferrer" aria-label="프로세스 스튜디오 바로가기 (새 탭)" title="프로세스 스튜디오 바로가기 (새 탭)">
+      <span class="hd-studio-icon" aria-hidden="true"></span><span>프로세스 스튜디오</span><span class="hd-studio-arrow" aria-hidden="true">↗</span>
+    </a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="메뉴 열기"><span></span></button>
+  </div>
+</header>
+<!--/shell:hd-->
+<main id="main" class="wrap fm-main">
+  <header class="fm-hd">
+    <p class="fm-k">FORMS</p>
+    <h1>양식 받기</h1>
+    <p>프로세스 스튜디오의 일정 · 훈련 내보내기와 같은 모양의 양식입니다. 모두 PPT 파일이라 글자만 고쳐 바로 쓸 수 있습니다. 파일마다 1쪽은 빈 양식, 2쪽은 작성 예시입니다.</p>
+  </header>
+  <section class="fm-group" id="schedule">
+    <h2>일정 양식 <small>한 주 · 한 달 계획을 한 장으로</small></h2>
+    <div class="fm-grid">
+      <article class="fm-card">
+        <div class="fm-shot"><img src="process-weekly.jpg" alt="주간 일정 양식 작성 예시. 월요일부터 일요일까지 일곱 칸에 세션 시간, 주제, 강도가 적혀 있다" width="1123" height="794" loading="lazy"></div>
+        <div class="fm-body">
+          <p class="fm-meta">PPT · A4 가로 · 2쪽</p>
+          <h3>주간 일정</h3>
+          <p>요일마다 세션 시간 · 주제 · 강도 · 훈련 구성을 적습니다. 경기 날과 휴식 날 칸이 따로 있습니다.</p>
+          <a class="fm-dl" href="process-weekly.pptx" download="PROCESS-주간일정-양식.pptx">PPT 받기 <span aria-hidden="true">↓</span></a>
+        </div>
+      </article>
+      <article class="fm-card">
+        <div class="fm-shot"><img src="process-monthly.jpg" alt="월간 일정 양식 작성 예시. 달력 칸마다 훈련 주제와 강도, 경기 상대가 적혀 있다" width="1123" height="794" loading="lazy"></div>
+        <div class="fm-body">
+          <p class="fm-meta">PPT · A4 가로 · 2쪽</p>
+          <h3>월간 일정</h3>
+          <p>달력 한 장에 훈련 주제 · 강도 · 경기를 적습니다. 경기까지 남은 날(MD)을 칸마다 적을 수 있습니다.</p>
+          <a class="fm-dl" href="process-monthly.pptx" download="PROCESS-월간일정-양식.pptx">PPT 받기 <span aria-hidden="true">↓</span></a>
+        </div>
+      </article>
+    </div>
+  </section>
+  <section class="fm-group" id="training">
+    <h2>훈련 양식 <small>운동장에 들고 나가는 한 장</small></h2>
+    <div class="fm-grid">
+      <article class="fm-card">
+        <div class="fm-shot"><img src="process-session.jpg" alt="훈련 세션 양식 작성 예시. 한 장에 훈련 네 개의 모눈종이 그림 칸과 방법, 코칭 포인트가 있다" width="1123" height="794" loading="lazy"></div>
+        <div class="fm-body">
+          <p class="fm-meta">PPT · A4 가로 · 2쪽</p>
+          <h3>훈련 세션</h3>
+          <p>한 장에 훈련 네 개. 훈련마다 모눈종이 그림 칸 · 시간 · 방법 · 코칭 포인트를 적습니다.</p>
+          <a class="fm-dl" href="process-session.pptx" download="PROCESS-훈련세션-양식.pptx">PPT 받기 <span aria-hidden="true">↓</span></a>
+        </div>
+      </article>
+      <article class="fm-card">
+        <div class="fm-shot"><img src="process-drill.jpg" alt="훈련 계획서 양식 작성 예시. 왼쪽에 큰 모눈종이 그림 칸, 오른쪽에 방법, 코칭 포인트, 변형, 메모가 있다" width="1123" height="794" loading="lazy"></div>
+        <div class="fm-body">
+          <p class="fm-meta">PPT · A4 가로 · 2쪽</p>
+          <h3>훈련 계획서</h3>
+          <p>훈련 하나를 자세히. 큰 모눈종이 그림 칸과 시간 · 인원 · 구역 · 방법 · 코칭 포인트 · 변형을 적습니다.</p>
+          <a class="fm-dl" href="process-drill.pptx" download="PROCESS-훈련계획서-양식.pptx">PPT 받기 <span aria-hidden="true">↓</span></a>
+        </div>
+      </article>
+    </div>
+  </section>
+  <section class="fm-how" aria-label="쓰는 법">
+    <div><span class="n">01</span><h3>받아서 엽니다</h3><p>파워포인트 · 키노트 · 구글 슬라이드에서 열립니다. 1쪽이 빈 양식, 2쪽이 작성 예시입니다.</p></div>
+    <div><span class="n">02</span><h3>회색 글자를 고칩니다</h3><p>회색 글자를 눌러 우리 팀 내용으로 바꿉니다. 경기 · 휴식 칸, 강도 표시, 선수 · 화살표는 2쪽에서 복사해 씁니다.</p></div>
+    <div><span class="n">03</span><h3>인쇄하거나 PDF 로</h3><p>A4 가로로 인쇄하거나 PDF 로 저장해 선수들에게 보냅니다. 모눈종이 칸에는 직접 그린 그림을 붙여도 됩니다.</p></div>
+  </section>
+  <section class="fm-cta">
+    <div><h2>스튜디오에서는 자동으로 만들어집니다</h2><p>일정과 훈련을 넣으면 같은 모양의 문서가 PDF 한 장으로 나옵니다.</p></div>
+    <a href="https://studio.processfootball.com/studio/app.html" target="_blank" rel="noopener noreferrer">스튜디오 시작하기 ↗</a>
+  </section>
+</main>
+<!--shell:ft-->
+<footer class="site-ft">
+  <div class="wrap">
+    <div class="fgrid4 n3">
+      <div class="fbrand"><div class="wm"><b>PRO</b><i>CESS</i></div><p>돕고자 하는 마음에서 시작됐습니다. 좋은 팀, 좋은 선수, 좋은 코치를 위해.</p></div>
+      <div class="fcol"><h3>읽고 배우기</h3><a href="/textbook/">프로세스 교과서</a><a href="/library/?t=hub">축구지식허브</a><a href="https://process-letter.netlify.app/">프로세스 레터 ↗</a><a href="/library/?t=note">글 · 노트</a><a href="https://football-analyst-process.vercel.app/">PROCESS 아카데미 ↗</a><a href="https://www.instagram.com/process_football/">인스타그램 ↗</a></div>
+      
+      <div class="fcol"><h3>PROCESS</h3><a href="/studio/">프로세스 스튜디오</a><a href="/studio/#adoption">팀 도입</a><a href="/story/">우리 이야기</a><a href="https://marpple.shop/kr/PROCESS" target="_blank" rel="noopener noreferrer" title="공식 굿즈샵 (새 탭)">공식 굿즈샵 ↗</a><a href="/studio/team-guide/">실제 화면 사용 안내</a><a href="mailto:scua5673@gmail.com">문의</a></div>
+    </div>
+    <div class="fbot"><span>© 2026 PROCESS · 자료실의 각 글은 원문을 우리말로 옮겨 정리한 것이며 저작권은 원저작자에게 있습니다.</span><span><a href="https://studio.processfootball.com/terms.html">스튜디오 이용약관</a> · <a href="https://studio.processfootball.com/privacy.html">개인정보처리방침</a> · WE LOVE PROCESS</span></div>
+  </div>
+</footer>
+<script src="/assets/shell.js?v=21" defer></script>
+<!--/shell:ft-->
+</body>
+</html>

@@ -1,10 +1,9 @@
-const CACHE_NAME = 'process-v2';
+const CACHE_NAME = 'process-v1';
 const ASSETS = [
   './',
   'index.html',
   'studio.html',
   'course.html',
-  'forms.html',
   'manifest.json',
   'icon-192.png',
   'icon-512.png',
