@@ -146,9 +146,9 @@ async function monthlyDeck() {
   await pres.writeFile({ fileName: path.join(OUT, 'process-monthly.pptx') });
 }
 
-// ── 운동장 칸 = 모눈종이(30×20칸 · 같은 굵기의 옅은 선만 — 굵은 선 없음). 그림 한 장이라 위에 자유롭게 그린다
+// ── 운동장 칸 = 모눈종이(30×20칸 옅은 선 · 굵은 모눈 선 없음) + 운동장 선은 조금 진하게. 그림 한 장이라 위에 자유롭게 그린다
 function pitch(s, x, y, w, h) {
-  s.addImage({ path: path.join(__dirname, 'grid.png'), x, y, w, h, altText: '모눈종이' });
+  s.addImage({ path: path.join(__dirname, 'grid.png'), x, y, w, h, altText: '모눈종이 운동장' });
 }
 function tok(s, x, y, color, label) {
   s.addText(label || '', { isTextBox: true, shape: pres.ShapeType.ellipse, x: x - 0.09, y: y - 0.09, w: 0.18, h: 0.18, margin: 0, fontFace: F, fontSize: 6, bold: true, color: 'FFFFFF', align: 'center', valign: 'mid', fill: { color }, line: { color: 'FFFFFF', width: 0.75 } });
