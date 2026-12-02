@@ -195,7 +195,7 @@ function sessionBlank(n, plain) {
   const s = page();
   head2(s, HAND ? '훈련 세션 · 날짜 · MD' : '팀 이름 · 0월 0일(요일) 00:00 · MD±0', P('훈련 세션 제목'), HAND ? '총      분 · RPE' : '총 00분 · ' + n + '개 · RPE 0', true);
   for (let k = 0; k < n; k++) card(s, k, n, CARD_PH(), true, plain);
-  s.addNotes('쓰는 법: 이름 · 시간 · 방법 · 코칭 자리를 눌러 적습니다. 그림 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다. 선수 · 장비 · 화살표는 3쪽 «선수 · 장비 토큰»에서 복사해 씁니다.');
+  s.addNotes('쓰는 법: 이름 · 시간 · 방법 · 코칭 자리를 눌러 적습니다. 그림 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다. 선수 · 장비 · 화살표는 «선수 · 장비 토큰» 쪽에서 복사해 씁니다.');
 }
 function sessionExample() {
   const s = page();
@@ -311,17 +311,17 @@ function paletteSlide() {
   s.addNotes('이 쪽의 선수 · 장비 · 선 · 구역을 복사해 훈련 양식의 그림 칸에 붙여 씁니다. 장비 그림은 프로세스 스튜디오 작전판의 장비와 같습니다.');
 }
 
-/* 한 파일에 전부: 주간 · 월간 · [토큰 모음] · 훈련 1~4개(운동장 선) · 훈련 1~4개(모눈만) [· 작성 예시 넷]
-   node tools/build-forms.js            → forms/process-forms.pptx (빈 양식 · 토큰 모음 · 작성 예시)
-   node tools/build-forms.js hand <파일> → 빈 양식만 — 이것을 PDF 로 바꿔 forms/process-forms.pdf */
+/* 양식 모음 PPT: 앱이 실제로 내는 문서(tools/pages/*.jpg — 앱에서 뽑은 PDF 를 그림으로)를 쪽마다 깔고,
+   복사해 쓰는 토큰 쪽과 작성 예시(앱의 실제 내보내기)를 더한다. PDF(forms/process-forms.pdf)는 앱에서 뽑은 PDF 를 그대로 묶은 것.
+   위쪽의 주간 · 월간 · 카드 그리기 함수는 3.x 초안(손으로 그린 양식)의 것으로 지금은 토큰 쪽만 쓴다. */
 (async () => {
-  const pdf = process.argv[2] === 'hand';
   deck('PROCESS 양식 모음');
-  HAND = true;                                   // 빈 양식: 안내 글 없이 이름표 · 줄만
-  weeklyBlank(); monthlyBlank();
-  if (!pdf) paletteSlide();
-  [false, true].forEach(plain => { drillBlank(plain); [2, 3, 4].forEach(n => sessionBlank(n, plain)); });
-  HAND = false;                                  // 작성 예시
-  if (!pdf) { weeklyExample(); monthlyExample(); sessionExample(); drillExample(); }
-  await pres.writeFile({ fileName: pdf ? process.argv[3] : path.join(OUT, 'process-forms.pptx') });
+  const full = (file, alt, note) => { const s = page(); s.addImage({ path: path.join(__dirname, 'pages', file), x: 0, y: 0, w: W, h: 8.27, altText: alt }); if (note) s.addNotes(note); return s; };
+  const NOTE = '프로세스 스튜디오가 실제로 내보내는 문서와 같은 양식입니다. 글은 글 상자를 넣어 적고, 그림 칸에는 «선수 · 장비 토큰» 쪽의 토큰 · 화살표 · 구역을 복사해 올립니다.';
+  [['주간 일정', 1], ['월간 일정', 2], ['일간 일정', 3], ['연간 계획 1', 4], ['연간 계획 2', 5]].forEach(a => full('p-' + String(a[1]).padStart(2, '0') + '.jpg', a[0] + ' 빈 양식', NOTE));
+  paletteSlide();
+  ['훈련 1개', '훈련 2개', '훈련 3개', '훈련 4개'].forEach((n, i) => full('p-' + String(6 + i).padStart(2, '0') + '.jpg', n + ' 빈 양식(운동장 선)', NOTE));
+  ['훈련 1개', '훈련 2개', '훈련 3개', '훈련 4개'].forEach((n, i) => full('p-' + String(10 + i).padStart(2, '0') + '.jpg', n + ' 빈 양식(모눈만)', NOTE));
+  [['x1-week-poster', '주간 일정 내보내기 예시(깔끔하게)'], ['x2-week-plain', '주간 일정 내보내기 예시(자세히)'], ['x3-month-poster', '월간 일정 내보내기 예시'], ['x4-day', '일간 일정 내보내기 예시']].forEach(a => full(a[0] + '.jpg', a[1], '스튜디오에서 실제로 내보낸 문서 예시(합성 팀)입니다.'));
+  await pres.writeFile({ fileName: path.join(OUT, 'process-forms.pptx') });
 })();
