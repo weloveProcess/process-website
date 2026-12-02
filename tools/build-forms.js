@@ -1,10 +1,10 @@
 /* 양식 PPT 만들기: node tools/build-forms.js → forms/*.pptx (pptxgenjs 필요) */
 const pptxgen = require('pptxgenjs');
-const F = 'Malgun Gothic';
+const F = 'Pretendard'; // 앱과 같은 글꼴 — 기기에 없으면 파워포인트가 기본 한글 글꼴로 바꾼다
 const path = require('path');
 const OUT = path.join(__dirname, '..', 'forms');
 let pres, HAND = false;
-const P = t => HAND ? '' : t; // 손글씨용에서는 회색 안내 글을 비운다
+const P = t => HAND ? '' : t; // 빈 양식에는 회색 안내 글을 두지 않는다(이름표 · 줄만) — HAND = 빈 양식을 그리는 동안 참
 function deck(title) { pres = new pptxgen(); pres.defineLayout({ name: 'A4L', width: 11.69, height: 8.27 }); pres.layout = 'A4L'; pres.title = title; pres.theme = { headFontFace: F, bodyFontFace: F }; return pres; }
 const INK = '111827', MUTED = '6B7280', FAINT = '9CA3AF', LINE = 'E5E7EB', BAND = 'D1D5DB', RED = 'DC2626';
 const W = 11.69, MX = 0.45, CW = (W - MX * 2) / 7, TOP = 1.55, BOT = 7.2;
@@ -83,8 +83,9 @@ function weeklyBlank() {
   const s = page(), b = () => ({ time: '00:00', title: '훈련 주제', who: '00분 · 장소 · 대상', blocks: [['워밍업', '00분'], ['훈련 1', '00분 × 0세트'], ['훈련 2', '00분 × 0세트'], ['게임', '00분']] });
   head(s, HAND ? '주간 일정 · 팀' : '팀 이름 · 주간 일정', P('0월 0일 – 0월 0일'), [P('vs 상대 팀'), P('0월 0일(요일) 00:00 · 경기장')], true);
   grid(s, DAYS.map(() => HAND ? { date: '', md: '', kind: 'empty' } : { date: '0/0', md: 'MD±0', kind: 'train', ses: [b(), b()] }), true);
+  DAYS.forEach((d, i) => T(s, '', { x: MX + CW * i + 0.1, y: TOP + 0.55, w: CW - 0.2, h: BOT - TOP - 0.65, fontSize: 9 }));
   foot(s, P('주간 목표 · 전달 사항을 적습니다'), true);
-  s.addNotes('쓰는 법: 회색 글자를 눌러 고쳐 씁니다. 세션이 하나인 날은 아래 묶음을 지우고, 경기 · 휴식 날은 작성 예시의 토 · 일 칸을 복사해 붙입니다. 강도 알약도 작성 예시에서 복사합니다. A4 가로로 인쇄하거나 PDF 로 저장합니다.');
+  s.addNotes('쓰는 법: 요일 칸을 눌러 적습니다. 세션 묶음 · 경기 · 휴식 칸 · 강도 알약은 작성 예시 쪽에서 복사해 붙입니다. A4 가로로 인쇄하거나 PDF 로 저장합니다.');
 }
 function weeklyExample() {
   const s = page();
@@ -129,7 +130,7 @@ function monthlyBlank() {
   const s = page();
   head2(s, HAND ? '월간 일정 · 팀' : '팀 이름 · 월간 일정', P('0000년 0월'), P('경기 0 · 훈련 00 · 휴식 0'), true);
   month(s, 6, () => HAND ? null : ({ d: '0', md: '', kind: 'train', t1: '00:00 훈련 주제', t2: '00분 · 장소' }), true);
-  s.addNotes('쓰는 법: 날짜와 회색 글자를 고쳐 씁니다. 다섯 주짜리 달은 마지막 줄을 지웁니다. 경기 · 휴식 · 강도 알약은 작성 예시에서 복사합니다.');
+  s.addNotes('쓰는 법: 칸에 글 상자를 넣어 적습니다. 날짜 · 훈련 · 경기 · 휴식 · 강도 알약은 작성 예시 쪽에서 복사합니다.');
 }
 function monthlyExample() {
   const s = page();
@@ -194,7 +195,7 @@ function sessionBlank(n, plain) {
   const s = page();
   head2(s, HAND ? '훈련 세션 · 날짜 · MD' : '팀 이름 · 0월 0일(요일) 00:00 · MD±0', P('훈련 세션 제목'), HAND ? '총      분 · RPE' : '총 00분 · ' + n + '개 · RPE 0', true);
   for (let k = 0; k < n; k++) card(s, k, n, CARD_PH(), true, plain);
-  s.addNotes('쓰는 법: 회색 글자를 고쳐 씁니다. 그림 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다. 선수 · 장비 · 화살표는 3쪽 «선수 · 장비 토큰»에서 복사해 씁니다.');
+  s.addNotes('쓰는 법: 이름 · 시간 · 방법 · 코칭 자리를 눌러 적습니다. 그림 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다. 선수 · 장비 · 화살표는 3쪽 «선수 · 장비 토큰»에서 복사해 씁니다.');
 }
 function sessionExample() {
   const s = page();
@@ -231,7 +232,7 @@ function drillBlank(plain) {
   const s = page();
   head2(s, HAND ? '훈련 계획서 · 팀 · 주제' : '팀 이름 · 주제', P('훈련 이름'), HAND ? '날짜 · MD' : '0월 0일 · MD±0', true);
   one(s, { facts: [['시간', P('00분 × 0')], ['인원', P('0v0+0')], ['구역', P('00×00m')], ['강도', P('RPE 0')]], kit: P('공 · 콘 · 조끼 · 미니골'), secs: [['방법', ['준비: 구역과 인원 배치', '진행: 시작 방법과 규칙', '득점 · 교대 방법'], 1.75], ['코칭 포인트', ['공을 가졌을 때', '공을 잃은 순간', '공이 없을 때'], 1.75], ['변형', ['쉽게: 구역을 넓게 · 터치 제한 없이', '어렵게: 구역을 좁게 · 터치 제한'], 1.4], ['메모', ['훈련 뒤 느낀 점을 적습니다'], 1.1]] }, true, plain);
-  s.addNotes('쓰는 법: 회색 글자를 고쳐 씁니다. 그림 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다.');
+  s.addNotes('쓰는 법: 이름 · 시간 · 방법 · 코칭 자리를 눌러 적습니다. 그림 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다.');
 }
 function drillExample() {
   const s = page();
@@ -248,14 +249,17 @@ function paletteSlide() {
   // 선수: 팀 1~10 × 1~11번(1번은 골키퍼 색)
   lab('선수', MX, 1.5);
   const D = 0.34, PX = 0.4, RY = 0.42, TX = MX + 0.62, TY = 1.86;
-  for (let r = 0; r < 10; r++) {
-    T(s, '팀 ' + (r + 1), { x: MX, y: TY + RY * r, w: 0.58, h: D, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
-    for (let n = 1; n <= 12; n++) tokImg(s, TX + PX * (n - 1) + D / 2, TY + RY * r + D / 2, D, r + 1, n % 12);
-  }
-  const cy = TY + RY * 10 + 0.1;
+  [['팀 1', 1], ['팀 2', 2], ['중립', 3]].forEach((tm, r) => {
+    T(s, tm[0], { x: MX, y: TY + RY * r, w: 0.58, h: D, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
+    for (let n = 1; n <= 12; n++) tokImg(s, TX + PX * (n - 1) + D / 2, TY + RY * r + D / 2, D, tm[1], n % 12);
+  });
+  const oy = TY + RY * 3 + 0.2;
+  T(s, '다른 색', { x: MX, y: oy, w: 0.58, h: D, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
+  for (let k = 4; k <= 10; k++) tokImg(s, TX + PX * (k - 4) + D / 2, oy + D / 2, D, k, 0);
+  const cy = oy + RY;
   T(s, '코치', { x: MX, y: cy, w: 0.58, h: D, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
   [0, 1].forEach(i => tokImg(s, TX + PX * i + D / 2, cy + D / 2, D, 0, 0));
-  T(s, '1번은 골키퍼 색 · 맨 오른쪽은 번호 없는 토큰', { x: TX + PX * 2 + 0.1, y: cy, w: 3.4, h: D, fontSize: 8, color: FAINT, valign: 'mid' });
+  T(s, '1번은 골키퍼 색 · 맨 오른쪽은 번호 없는 토큰', { x: MX, y: cy + RY + 0.05, w: 5, h: 0.24, fontSize: 8, color: FAINT, valign: 'mid' });
   // 장비
   const EX = 6.3, EW = (W - MX - EX) / 5;
   lab('장비', EX, 1.5);
@@ -282,15 +286,16 @@ function paletteSlide() {
 }
 
 /* 한 파일에 전부: 주간 · 월간 · [토큰 모음] · 훈련 1~4개(운동장 선) · 훈련 1~4개(모눈만) [· 작성 예시 넷]
-   node tools/build-forms.js            → forms/process-forms.pptx (회색 안내 글 · 작성 예시 포함)
-   node tools/build-forms.js hand <파일> → 손글씨용(안내 글 없음 · 줄) — 이것을 PDF 로 바꿔 forms/process-forms.pdf */
+   node tools/build-forms.js            → forms/process-forms.pptx (빈 양식 · 토큰 모음 · 작성 예시)
+   node tools/build-forms.js hand <파일> → 빈 양식만 — 이것을 PDF 로 바꿔 forms/process-forms.pdf */
 (async () => {
-  HAND = process.argv[2] === 'hand';
+  const pdf = process.argv[2] === 'hand';
   deck('PROCESS 양식 모음');
-  const sec = (title, fn) => { pres.addSection({ title }); const n0 = pres.slides.length; fn(); pres.slides.slice(n0).forEach(sl => { sl.sectionTitle = title; }); };
+  HAND = true;                                   // 빈 양식: 안내 글 없이 이름표 · 줄만
   weeklyBlank(); monthlyBlank();
-  if (!HAND) paletteSlide();
+  if (!pdf) paletteSlide();
   [false, true].forEach(plain => { drillBlank(plain); [2, 3, 4].forEach(n => sessionBlank(n, plain)); });
-  if (!HAND) { weeklyExample(); monthlyExample(); sessionExample(); drillExample(); }
-  await pres.writeFile({ fileName: HAND ? process.argv[3] : path.join(OUT, 'process-forms.pptx') });
+  HAND = false;                                  // 작성 예시
+  if (!pdf) { weeklyExample(); monthlyExample(); sessionExample(); drillExample(); }
+  await pres.writeFile({ fileName: pdf ? process.argv[3] : path.join(OUT, 'process-forms.pptx') });
 })();
