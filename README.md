@@ -9,6 +9,9 @@
 | --- | --- |
 | `index.html` | 메인 홈페이지 |
 | `course.html` | 전력분석 강의 (입문·심화 8강) |
+| `forms.html` | 양식 받기 (일정 · 훈련 PPT 양식 내려받기) |
+| `forms/` | 양식 PPT 파일과 미리보기 그림 |
+| `tools/build-forms.js` | 양식 PPT 를 다시 만드는 스크립트 (`npm i pptxgenjs` 뒤 `node tools/build-forms.js`) |
 | `manifest.json` | PWA 설정 (앱 설치용) |
 | `sw.js` | 서비스 워커 (오프라인 캐시) |
 | `icon-192.png`, `icon-512.png` | 앱 아이콘 |
