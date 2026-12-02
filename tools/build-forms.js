@@ -150,9 +150,9 @@ function monthlyExample() {
 function pitch(s, x, y, w, h, plain) {
   s.addImage({ path: path.join(__dirname, plain ? 'grid-plain.png' : 'grid.png'), x, y, w, h, altText: plain ? '모눈종이' : '모눈종이 운동장' });
 }
-function tok(s, x, y, color, label) {
-  s.addText(label || '', { isTextBox: true, shape: pres.ShapeType.ellipse, x: x - 0.09, y: y - 0.09, w: 0.18, h: 0.18, margin: 0, fontFace: F, fontSize: 6, bold: true, color: 'FFFFFF', align: 'center', valign: 'mid', fill: { color }, line: { color: 'FFFFFF', width: 0.75 } });
-}
+// 선수 = 앱 작전판의 «원형» 토큰 그림(tools/tokens/t<팀>-<번호>.png · 0 = 번호 없음 · 1 = 골키퍼 색)
+const tokImg = (s, x, y, d, team, n) => s.addImage({ path: path.join(__dirname, 'tokens', team ? 't' + team + '-' + n + '.png' : 'coach.png'), x: x - d / 2, y: y - d / 2, w: d, h: d, altText: team ? '팀 ' + team + (n ? ' ' + n + '번' : '') : '코치' });
+function tok(s, x, y, color, label) { tokImg(s, x, y, 0.22, color === BLUE ? 1 : color === REDT ? 2 : 3, color === YEL ? 0 : +label + 1); }
 const arrow = (s, x1, y1, x2, y2, dash) => s.addShape(pres.ShapeType.line, { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1), flipH: x2 < x1, flipV: y2 < y1, line: { color: INK, width: 1, endArrowType: 'triangle', dashType: dash ? 'dash' : 'solid' } });
 const BLUE = '1A2F5C', REDT = 'D12F38', YEL = 'E0A800';
 function play(s, x, y, w, h, kind) {
@@ -239,27 +239,23 @@ function drillExample() {
   one(s, { play: 'trans', facts: [['시간', '4분 × 5'], ['인원', '4v4+3'], ['구역', '30×25m'], ['강도', 'RPE 8']], kit: '공 10 · 콘 8 · 조끼 3색 · 세트 사이 휴식 2분', secs: [['방법', ['두 팀 4명씩, 중립 3명(노랑)은 공 가진 팀 편', '패스 8개를 이으면 1점', '빼앗은 팀은 5초 안에 반대 구역 중립에게 연결하면 2점'], 1.75], ['코칭 포인트', ['잃은 순간: 가장 가까운 선수가 바로 압박, 나머지는 패스 길 차단', '빼앗은 순간: 첫 패스는 앞으로', '중립 선수는 늘 공과 대각선'], 1.75], ['변형', ['쉽게: 구역 35×30m · 중립 터치 자유', '어렵게: 2터치 · 전환 제한 3초'], 1.4], ['메모', ['3세트부터 압박 강도가 떨어짐 — 다음엔 3분 × 6 으로'], 1.1]] }, false, false);
 }
 
-// ── 토큰 모음(PPT 에만): 앱 작전판의 팀 색 열 가지 · 장비 열 가지(앱 그림 그대로) · 선 · 구역
-const TEAMS = [['1A2F5C', '3AA6DC', 'FFFFFF'], ['D12F38', 'D4A017', 'FFFFFF'], ['EEFF00', '10B981', '1C1300'], ['34A56F', 'D4A017', 'FFFFFF'], ['E0569F', '8E2A55', 'FFFFFF'], ['F26B1D', '14213D', 'FFFFFF'], ['7C3AED', 'D4A017', 'FFFFFF'], ['6CC4EE', '1A2F5C', '14161A'], ['FFFFFF', 'D4A017', '14161A'], ['1A1A1A', 'D4A017', 'FFFFFF']];
+// ── 토큰 모음(PPT 에만): 앱 작전판의 «원형» 선수 토큰(팀 색 열 가지) · 장비 열 가지 — 모두 앱 그림 그대로 · 선 · 구역
 const EQUIP = [['cone', '콘'], ['marker', '마커'], ['goalH', '골대'], ['minigoal', '미니골'], ['ball', '볼'], ['dummy', '더미'], ['pole', '폴'], ['ladder', '사다리'], ['hurdle', '허들'], ['minihurdle', '미니 허들']];
-function chip(s, x, y, d, fill, fg, label) {
-  s.addText(label, { isTextBox: true, shape: pres.ShapeType.ellipse, x, y, w: d, h: d, margin: 0, fontFace: F, fontSize: 8.5, bold: true, color: fg, align: 'center', valign: 'mid', fill: { color: fill }, line: { color: fill === 'FFFFFF' ? '9CA3AF' : 'FFFFFF', width: 0.75 } });
-}
 function paletteSlide() {
   const s = page();
   head2(s, '복사해서 쓰는 모음', '선수 · 장비 토큰', '골라서 복사 → 훈련 양식에 붙여넣기', false);
   const lab = (text, x, y) => T(s, text, { x, y, w: 3, h: 0.24, fontSize: 10.5, bold: true, color: INK });
   // 선수: 팀 1~10 × 1~11번(1번은 골키퍼 색)
   lab('선수', MX, 1.5);
-  const D = 0.3, PX = 0.4, RY = 0.42, TX = MX + 0.62, TY = 1.86;
-  TEAMS.forEach((tm, r) => {
+  const D = 0.34, PX = 0.4, RY = 0.42, TX = MX + 0.62, TY = 1.86;
+  for (let r = 0; r < 10; r++) {
     T(s, '팀 ' + (r + 1), { x: MX, y: TY + RY * r, w: 0.58, h: D, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
-    for (let n = 1; n <= 11; n++) chip(s, TX + PX * (n - 1), TY + RY * r, D, n === 1 ? tm[1] : tm[0], n === 1 ? 'FFFFFF' : tm[2], String(n));
-  });
+    for (let n = 1; n <= 12; n++) tokImg(s, TX + PX * (n - 1) + D / 2, TY + RY * r + D / 2, D, r + 1, n % 12);
+  }
   const cy = TY + RY * 10 + 0.1;
   T(s, '코치', { x: MX, y: cy, w: 0.58, h: D, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
-  ['C', 'C', 'GK', 'N', ''].forEach((l, i) => chip(s, TX + PX * i, cy, D, i < 2 ? '374151' : i === 2 ? '3AA6DC' : i === 3 ? 'E0A800' : '9CA3AF', 'FFFFFF', l));
-  T(s, '번호는 눌러서 바꿉니다 · 색은 «도형 채우기»로', { x: TX + PX * 5 + 0.1, y: cy, w: 3, h: D, fontSize: 8, color: FAINT, valign: 'mid' });
+  [0, 1].forEach(i => tokImg(s, TX + PX * i + D / 2, cy + D / 2, D, 0, 0));
+  T(s, '1번은 골키퍼 색 · 맨 오른쪽은 번호 없는 토큰', { x: TX + PX * 2 + 0.1, y: cy, w: 3.4, h: D, fontSize: 8, color: FAINT, valign: 'mid' });
   // 장비
   const EX = 6.3, EW = (W - MX - EX) / 5;
   lab('장비', EX, 1.5);
