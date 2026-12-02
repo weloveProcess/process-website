@@ -259,7 +259,7 @@ function paletteSlide() {
   const cy = oy + RY;
   T(s, '코치', { x: MX, y: cy, w: 0.58, h: D, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
   [0, 1].forEach(i => tokImg(s, TX + PX * i + D / 2, cy + D / 2, D, 0, 0));
-  T(s, '1번은 골키퍼 색 · 맨 오른쪽은 번호 없는 토큰', { x: MX, y: cy + RY + 0.05, w: 5, h: 0.24, fontSize: 8, color: FAINT, valign: 'mid' });
+  T(s, '1번은 골키퍼 색 · 맨 오른쪽은 번호 없는 토큰', { x: TX + PX * 2 + 0.1, y: cy, w: 3.4, h: D, fontSize: 8, color: FAINT, valign: 'mid' });
   // 장비
   const EX = 6.3, EW = (W - MX - EX) / 5;
   lab('장비', EX, 1.5);
@@ -268,20 +268,46 @@ function paletteSlide() {
     s.addImage({ path: path.join(__dirname, 'equip', e[0] + '.png'), x: x + (EW - (wide ? 0.78 : 0.6)) / 2, y: y + (wide ? 0.045 : 0), w: wide ? 0.78 : 0.6, h: wide ? 0.51 : 0.6, altText: e[1] });
     T(s, e[1], { x, y: y + 0.66, w: EW, h: 0.2, fontSize: 8.5, bold: true, color: MUTED, align: 'center' });
   });
-  // 선
-  lab('선', EX, 4.3);
-  [['이동', 'dash', 1.25], ['패스', 'solid', 1.25], ['드리블', 'sysDot', 2], ['슈팅', 'solid', 2.5]].forEach((a, i) => {
-    const y = 4.82 + i * 0.36;
-    T(s, a[0], { x: EX, y: y - 0.12, w: 0.6, h: 0.24, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
-    s.addShape(pres.ShapeType.line, { x: EX + 0.65, y, w: 1.5, h: 0, line: { color: INK, width: a[2], dashType: a[1], endArrowType: 'triangle' } });
+  // 선: 앱 작전판의 그리기 도구 그대로(패스 · 선수 이동 · 드리블 · 로빙 · 양쪽 화살표 · 직선 · 점선 · 연결선) + 색 셋
+  const LY = 4.75, LW = 1.55, LC = [MX, MX + 2.75];
+  lab('화살표 · 선', MX, LY - 0.42);
+  const ln = (x, y, o) => s.addShape(pres.ShapeType.line, { x, y, w: LW, h: 0, line: Object.assign({ color: INK, width: 1.25 }, o) });
+  const geo = (x, y, h, points, o) => s.addShape(pres.ShapeType.custGeom, { x, y: y - h / 2, w: LW, h, points, fill: { color: 'FFFFFF', transparency: 100 }, line: Object.assign({ color: INK, width: 1.25 }, o) });
+  const wave = () => { const pts = [{ x: 0, y: 0.08, moveTo: true }], n = 44, len = LW - 0.22; for (let i = 1; i <= n; i++) pts.push({ x: len * i / n, y: 0.08 - 0.055 * Math.sin(i / n * Math.PI * 10) }); pts.push({ x: LW, y: 0.08 }); return pts; };
+  const LINES = [
+    ['패스', (x, y) => ln(x, y, { endArrowType: 'triangle' })],
+    ['선수 이동', (x, y) => ln(x, y, { dashType: 'dash', endArrowType: 'triangle' })],
+    ['드리블', (x, y) => geo(x, y, 0.16, wave(), { endArrowType: 'triangle' })],
+    ['로빙 패스', (x, y) => geo(x, y - 0.06, 0.3, [{ x: 0, y: 0.3, moveTo: true }, { x: LW, y: 0.3, curve: { type: 'cubic', x1: LW * 0.3, y1: -0.1, x2: LW * 0.7, y2: -0.1 } }], { endArrowType: 'triangle' })],
+    ['양쪽 화살표', (x, y) => ln(x, y, { beginArrowType: 'triangle', endArrowType: 'triangle' })],
+    ['직선', (x, y) => ln(x, y, {})],
+    ['점선', (x, y) => ln(x, y, { dashType: 'dash' })],
+    ['연결선', (x, y) => ln(x, y, { width: 0.75, color: MUTED })],
+    ['굵은 화살표', (x, y) => ln(x, y, { width: 2.5, endArrowType: 'triangle' })],
+    ['빨강', (x, y) => ln(x, y, { color: 'E23B3B', endArrowType: 'triangle' })],
+    ['파랑', (x, y) => ln(x, y, { color: '2F6DF0', endArrowType: 'triangle' })],
+    ['노랑', (x, y) => ln(x, y, { color: 'E0A800', endArrowType: 'triangle' })],
+  ];
+  LINES.forEach((a, i) => {
+    const x = LC[i < 6 ? 0 : 1], y = LY + (i % 6) * 0.42;
+    T(s, a[0], { x, y: y - 0.12, w: 0.85, h: 0.24, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
+    a[1](x + 0.9, y);
   });
-  // 구역
-  lab('구역', EX + 2.6, 4.3);
-  s.addShape(pres.ShapeType.rect, { x: EX + 2.6, y: 4.7, w: 1.1, h: 0.75, fill: { color: 'FFFFFF', transparency: 100 }, line: { color: INK, width: 1, dashType: 'dash' } });
-  s.addShape(pres.ShapeType.rect, { x: EX + 3.85, y: 4.7, w: 1.1, h: 0.75, fill: { color: '3AA6DC', transparency: 75 }, line: { color: '3AA6DC', width: 1 } });
-  s.addShape(pres.ShapeType.ellipse, { x: EX + 2.6, y: 5.6, w: 1.1, h: 0.75, fill: { color: 'D12F38', transparency: 80 }, line: { color: 'D12F38', width: 1, dashType: 'dash' } });
-  s.addShape(pres.ShapeType.rect, { x: EX + 3.85, y: 5.6, w: 1.1, h: 0.75, fill: { color: 'E0A800', transparency: 75 }, line: { color: 'E0A800', width: 1 } });
-  T(s, '여러 개를 한 번에 고르려면 끌어서 묶거나 Shift 를 누른 채 누릅니다. 크기는 모서리를 끌어 바꿉니다.', { x: EX, y: 6.6, w: W - MX - EX, h: 0.4, fontSize: 8.5, color: FAINT });
+  // 구역: 구역(채움) · 원형 구역 × 앱의 네 색 + 사각형(점선) · 사각형(실선) · 다각형 · 텍스트 라벨
+  const ZY = 4.75, ZW = 1.05, ZH = 0.62, ZG = (W - MX - EX - ZW * 4) / 3, ZC = ['FFD60A', '2F6DF0', 'E23B3B', '16A34A'];
+  lab('구역', EX, ZY - 0.42);
+  ZC.forEach((c, i) => {
+    const x = EX + (ZW + ZG) * i;
+    s.addShape(pres.ShapeType.rect, { x, y: ZY - 0.1, w: ZW, h: ZH, fill: { color: c, transparency: 72 }, line: { color: c, width: 1 } });
+    s.addShape(pres.ShapeType.ellipse, { x, y: ZY - 0.1 + ZH + 0.16, w: ZW, h: ZH, fill: { color: c, transparency: 72 }, line: { color: c, width: 1 } });
+  });
+  const y3 = ZY - 0.1 + (ZH + 0.16) * 2, zx = i => EX + (ZW + ZG) * i;
+  s.addShape(pres.ShapeType.rect, { x: zx(0), y: y3, w: ZW, h: ZH, fill: { color: 'FFFFFF', transparency: 100 }, line: { color: INK, width: 1, dashType: 'dash' } });
+  s.addShape(pres.ShapeType.rect, { x: zx(1), y: y3, w: ZW, h: ZH, fill: { color: 'FFFFFF', transparency: 100 }, line: { color: INK, width: 1 } });
+  s.addShape(pres.ShapeType.custGeom, { x: zx(2), y: y3, w: ZW, h: ZH, points: [{ x: 0.12, y: 0.05, moveTo: true }, { x: 0.8, y: 0 }, { x: ZW, y: 0.35 }, { x: 0.7, y: ZH }, { x: 0, y: 0.48 }, { close: true }], fill: { color: '2F6DF0', transparency: 80 }, line: { color: INK, width: 1 } });
+  s.addText('텍스트', { isTextBox: true, shape: pres.ShapeType.roundRect, rectRadius: 0.06, x: zx(3) + 0.1, y: y3 + 0.16, w: ZW - 0.2, h: 0.3, margin: 0, fontFace: F, fontSize: 10, bold: true, color: 'FFFFFF', align: 'center', valign: 'mid', fill: { color: INK }, line: { color: INK, width: 0 } });
+  ['사각형(점선)', '사각형(실선)', '다각형', '텍스트 라벨'].forEach((n, i) => T(s, n, { x: zx(i), y: y3 + ZH + 0.06, w: ZW, h: 0.2, fontSize: 8, bold: true, color: MUTED, align: 'center' }));
+  T(s, '색은 «도형 채우기 · 윤곽선»으로, 길이 · 방향은 끝점을 끌어 바꿉니다.', { x: MX, y: 7.5, w: 6, h: 0.24, fontSize: 8, color: FAINT });
   s.addNotes('이 쪽의 선수 · 장비 · 선 · 구역을 복사해 훈련 양식의 그림 칸에 붙여 씁니다. 장비 그림은 프로세스 스튜디오 작전판의 장비와 같습니다.');
 }
 
