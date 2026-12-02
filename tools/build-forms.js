@@ -194,7 +194,7 @@ function sessionBlank(n, plain) {
   const s = page();
   head2(s, HAND ? '훈련 세션 · 날짜 · MD' : '팀 이름 · 0월 0일(요일) 00:00 · MD±0', P('훈련 세션 제목'), HAND ? '총      분 · RPE' : '총 00분 · ' + n + '개 · RPE 0', true);
   for (let k = 0; k < n; k++) card(s, k, n, CARD_PH(), true, plain);
-  s.addNotes('쓰는 법: 회색 글자를 고쳐 씁니다. 그림 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다. 선수 · 화살표는 작성 예시에서 복사해 쓸 수 있습니다.');
+  s.addNotes('쓰는 법: 회색 글자를 고쳐 씁니다. 그림 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다. 선수 · 장비 · 화살표는 3쪽 «선수 · 장비 토큰»에서 복사해 씁니다.');
 }
 function sessionExample() {
   const s = page();
@@ -239,7 +239,53 @@ function drillExample() {
   one(s, { play: 'trans', facts: [['시간', '4분 × 5'], ['인원', '4v4+3'], ['구역', '30×25m'], ['강도', 'RPE 8']], kit: '공 10 · 콘 8 · 조끼 3색 · 세트 사이 휴식 2분', secs: [['방법', ['두 팀 4명씩, 중립 3명(노랑)은 공 가진 팀 편', '패스 8개를 이으면 1점', '빼앗은 팀은 5초 안에 반대 구역 중립에게 연결하면 2점'], 1.75], ['코칭 포인트', ['잃은 순간: 가장 가까운 선수가 바로 압박, 나머지는 패스 길 차단', '빼앗은 순간: 첫 패스는 앞으로', '중립 선수는 늘 공과 대각선'], 1.75], ['변형', ['쉽게: 구역 35×30m · 중립 터치 자유', '어렵게: 2터치 · 전환 제한 3초'], 1.4], ['메모', ['3세트부터 압박 강도가 떨어짐 — 다음엔 3분 × 6 으로'], 1.1]] }, false, false);
 }
 
-/* 한 파일에 전부: 주간 · 월간 · 훈련 1~4개(운동장 선) · 훈련 1~4개(모눈만) [· 작성 예시 넷]
+// ── 토큰 모음(PPT 에만): 앱 작전판의 팀 색 열 가지 · 장비 열 가지(앱 그림 그대로) · 선 · 구역
+const TEAMS = [['1A2F5C', '3AA6DC', 'FFFFFF'], ['D12F38', 'D4A017', 'FFFFFF'], ['EEFF00', '10B981', '1C1300'], ['34A56F', 'D4A017', 'FFFFFF'], ['E0569F', '8E2A55', 'FFFFFF'], ['F26B1D', '14213D', 'FFFFFF'], ['7C3AED', 'D4A017', 'FFFFFF'], ['6CC4EE', '1A2F5C', '14161A'], ['FFFFFF', 'D4A017', '14161A'], ['1A1A1A', 'D4A017', 'FFFFFF']];
+const EQUIP = [['cone', '콘'], ['marker', '마커'], ['goalH', '골대'], ['minigoal', '미니골'], ['ball', '볼'], ['dummy', '더미'], ['pole', '폴'], ['ladder', '사다리'], ['hurdle', '허들'], ['minihurdle', '미니 허들']];
+function chip(s, x, y, d, fill, fg, label) {
+  s.addText(label, { isTextBox: true, shape: pres.ShapeType.ellipse, x, y, w: d, h: d, margin: 0, fontFace: F, fontSize: 8.5, bold: true, color: fg, align: 'center', valign: 'mid', fill: { color: fill }, line: { color: fill === 'FFFFFF' ? '9CA3AF' : 'FFFFFF', width: 0.75 } });
+}
+function paletteSlide() {
+  const s = page();
+  head2(s, '복사해서 쓰는 모음', '선수 · 장비 토큰', '골라서 복사 → 훈련 양식에 붙여넣기', false);
+  const lab = (text, x, y) => T(s, text, { x, y, w: 3, h: 0.24, fontSize: 10.5, bold: true, color: INK });
+  // 선수: 팀 1~10 × 1~11번(1번은 골키퍼 색)
+  lab('선수', MX, 1.5);
+  const D = 0.3, PX = 0.4, RY = 0.42, TX = MX + 0.62, TY = 1.86;
+  TEAMS.forEach((tm, r) => {
+    T(s, '팀 ' + (r + 1), { x: MX, y: TY + RY * r, w: 0.58, h: D, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
+    for (let n = 1; n <= 11; n++) chip(s, TX + PX * (n - 1), TY + RY * r, D, n === 1 ? tm[1] : tm[0], n === 1 ? 'FFFFFF' : tm[2], String(n));
+  });
+  const cy = TY + RY * 10 + 0.1;
+  T(s, '코치', { x: MX, y: cy, w: 0.58, h: D, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
+  ['C', 'C', 'GK', 'N', ''].forEach((l, i) => chip(s, TX + PX * i, cy, D, i < 2 ? '374151' : i === 2 ? '3AA6DC' : i === 3 ? 'E0A800' : '9CA3AF', 'FFFFFF', l));
+  T(s, '번호는 눌러서 바꿉니다 · 색은 «도형 채우기»로', { x: TX + PX * 5 + 0.1, y: cy, w: 3, h: D, fontSize: 8, color: FAINT, valign: 'mid' });
+  // 장비
+  const EX = 6.3, EW = (W - MX - EX) / 5;
+  lab('장비', EX, 1.5);
+  EQUIP.forEach((e, i) => {
+    const x = EX + EW * (i % 5), y = 1.9 + Math.floor(i / 5) * 1.12, wide = e[0] === 'goalH';
+    s.addImage({ path: path.join(__dirname, 'equip', e[0] + '.png'), x: x + (EW - (wide ? 0.78 : 0.6)) / 2, y: y + (wide ? 0.045 : 0), w: wide ? 0.78 : 0.6, h: wide ? 0.51 : 0.6, altText: e[1] });
+    T(s, e[1], { x, y: y + 0.66, w: EW, h: 0.2, fontSize: 8.5, bold: true, color: MUTED, align: 'center' });
+  });
+  // 선
+  lab('선', EX, 4.3);
+  [['이동', 'dash', 1.25], ['패스', 'solid', 1.25], ['드리블', 'sysDot', 2], ['슈팅', 'solid', 2.5]].forEach((a, i) => {
+    const y = 4.82 + i * 0.36;
+    T(s, a[0], { x: EX, y: y - 0.12, w: 0.6, h: 0.24, fontSize: 8.5, bold: true, color: MUTED, valign: 'mid' });
+    s.addShape(pres.ShapeType.line, { x: EX + 0.65, y, w: 1.5, h: 0, line: { color: INK, width: a[2], dashType: a[1], endArrowType: 'triangle' } });
+  });
+  // 구역
+  lab('구역', EX + 2.6, 4.3);
+  s.addShape(pres.ShapeType.rect, { x: EX + 2.6, y: 4.7, w: 1.1, h: 0.75, fill: { color: 'FFFFFF', transparency: 100 }, line: { color: INK, width: 1, dashType: 'dash' } });
+  s.addShape(pres.ShapeType.rect, { x: EX + 3.85, y: 4.7, w: 1.1, h: 0.75, fill: { color: '3AA6DC', transparency: 75 }, line: { color: '3AA6DC', width: 1 } });
+  s.addShape(pres.ShapeType.ellipse, { x: EX + 2.6, y: 5.6, w: 1.1, h: 0.75, fill: { color: 'D12F38', transparency: 80 }, line: { color: 'D12F38', width: 1, dashType: 'dash' } });
+  s.addShape(pres.ShapeType.rect, { x: EX + 3.85, y: 5.6, w: 1.1, h: 0.75, fill: { color: 'E0A800', transparency: 75 }, line: { color: 'E0A800', width: 1 } });
+  T(s, '여러 개를 한 번에 고르려면 끌어서 묶거나 Shift 를 누른 채 누릅니다. 크기는 모서리를 끌어 바꿉니다.', { x: EX, y: 6.6, w: W - MX - EX, h: 0.4, fontSize: 8.5, color: FAINT });
+  s.addNotes('이 쪽의 선수 · 장비 · 선 · 구역을 복사해 훈련 양식의 그림 칸에 붙여 씁니다. 장비 그림은 프로세스 스튜디오 작전판의 장비와 같습니다.');
+}
+
+/* 한 파일에 전부: 주간 · 월간 · [토큰 모음] · 훈련 1~4개(운동장 선) · 훈련 1~4개(모눈만) [· 작성 예시 넷]
    node tools/build-forms.js            → forms/process-forms.pptx (회색 안내 글 · 작성 예시 포함)
    node tools/build-forms.js hand <파일> → 손글씨용(안내 글 없음 · 줄) — 이것을 PDF 로 바꿔 forms/process-forms.pdf */
 (async () => {
@@ -247,6 +293,7 @@ function drillExample() {
   deck('PROCESS 양식 모음');
   const sec = (title, fn) => { pres.addSection({ title }); const n0 = pres.slides.length; fn(); pres.slides.slice(n0).forEach(sl => { sl.sectionTitle = title; }); };
   weeklyBlank(); monthlyBlank();
+  if (!HAND) paletteSlide();
   [false, true].forEach(plain => { drillBlank(plain); [2, 3, 4].forEach(n => sessionBlank(n, plain)); });
   if (!HAND) { weeklyExample(); monthlyExample(); sessionExample(); drillExample(); }
   await pres.writeFile({ fileName: HAND ? process.argv[3] : path.join(OUT, 'process-forms.pptx') });
