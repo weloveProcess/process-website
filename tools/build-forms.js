@@ -311,17 +311,35 @@ function paletteSlide() {
   s.addNotes('이 쪽의 선수 · 장비 · 선 · 구역을 복사해 훈련 양식의 그림 칸에 붙여 씁니다. 장비 그림은 프로세스 스튜디오 작전판의 장비와 같습니다.');
 }
 
-/* 양식 모음 PPT: 앱이 실제로 내는 문서(tools/pages/*.jpg — 앱에서 뽑은 PDF 를 그림으로)를 쪽마다 깔고,
-   복사해 쓰는 토큰 쪽과 작성 예시(앱의 실제 내보내기)를 더한다. PDF(forms/process-forms.pdf)는 앱에서 뽑은 PDF 를 그대로 묶은 것.
-   위쪽의 주간 · 월간 · 카드 그리기 함수는 3.x 초안(손으로 그린 양식)의 것으로 지금은 토큰 쪽만 쓴다. */
+/* 양식 모음 PPT — 선 · 칸 · 글자 하나하나가 파워포인트 도형과 글 상자(전부 고칠 수 있다).
+   tools/pages-json/*.json = 앱이 실제로 내는 문서를 인쇄 배치 그대로 잰 도형 목록(tools/forms-from-app.mjs 가 앱을 띄워 만든다 · px @96dpi).
+   토큰 쪽은 paletteSlide, 내보내기 예시 넷은 앱 문서의 그림(tools/pages/x*.jpg). PDF(forms/process-forms.pdf)는 앱에서 뽑은 PDF 그대로.
+   위쪽의 주간 · 월간 · 카드 그리기 함수는 초안(손으로 그린 양식)의 것으로 지금은 토큰 쪽만 쓴다. */
+const fs = require('fs');
+const IN = v => v / 96, NOLINE = { color: 'FFFFFF', width: 0, transparency: 100 };
+function drawPage(s, items) {
+  items.forEach(o => {
+    if (o.t === 'line') {
+      const x = Math.min(o.x, o.x2), y = Math.min(o.y, o.y2);
+      s.addShape(pres.ShapeType.line, { x: IN(x), y: IN(y), w: IN(Math.abs(o.x2 - o.x)), h: IN(Math.abs(o.y2 - o.y)), flipV: (o.x2 - o.x) * (o.y2 - o.y) < 0, line: Object.assign({ color: o.c, width: Math.max(0.25, o.lw * 0.75) }, o.dash ? { dashType: o.dash } : {}) });
+    } else if (o.t === 'rect' || o.t === 'ellipse') {
+      if (!o.fill && !o.line) return;
+      const opt = { x: IN(o.x), y: IN(o.y), w: IN(o.w), h: IN(o.h), fill: o.fill ? { color: o.fill } : { color: 'FFFFFF', transparency: 100 }, line: o.line ? Object.assign({ color: o.line, width: Math.max(0.25, o.lw * 0.75) }, o.dash ? { dashType: o.dash } : {}) : Object.assign({}, NOLINE) };
+      if (o.t === 'ellipse') s.addShape(pres.ShapeType.ellipse, opt);
+      else if (o.r > 1) s.addShape(pres.ShapeType.roundRect, Object.assign(opt, { rectRadius: IN(o.r) }));
+      else s.addShape(pres.ShapeType.rect, opt);
+    } else if (o.t === 'text') {
+      s.addText(o.s, { isTextBox: true, x: IN(o.x), y: IN(o.y), w: IN(o.w + (o.multi ? 6 : 3)), h: IN(o.h), margin: 0, fontFace: F, fontSize: Math.round(o.fs * 0.75 * 10) / 10, bold: !!o.b, color: o.c, valign: o.multi ? 'top' : 'mid', wrap: !!o.multi, fit: 'none' });
+    }
+  });
+}
 (async () => {
   deck('PROCESS 양식 모음');
-  const full = (file, alt, note) => { const s = page(); s.addImage({ path: path.join(__dirname, 'pages', file), x: 0, y: 0, w: W, h: 8.27, altText: alt }); if (note) s.addNotes(note); return s; };
-  const NOTE = '프로세스 스튜디오가 실제로 내보내는 문서와 같은 양식입니다. 글은 글 상자를 넣어 적고, 그림 칸에는 «선수 · 장비 토큰» 쪽의 토큰 · 화살표 · 구역을 복사해 올립니다.';
-  [['주간 일정', 1], ['월간 일정', 2], ['일간 일정', 3], ['연간 계획 1', 4], ['연간 계획 2', 5]].forEach(a => full('p-' + String(a[1]).padStart(2, '0') + '.jpg', a[0] + ' 빈 양식', NOTE));
+  const NOTE = '프로세스 스튜디오가 실제로 내보내는 문서와 같은 양식입니다. 선 · 칸 · 글자가 모두 도형과 글 상자라 눌러서 고칠 수 있습니다. 그림 칸에는 «선수 · 장비 토큰» 쪽의 토큰 · 화살표 · 구역을 복사해 올립니다.';
+  const doc = name => JSON.parse(fs.readFileSync(path.join(__dirname, 'pages-json', name + '.json'), 'utf8')).forEach(items => { const s = page(); drawPage(s, items || []); s.addNotes(NOTE); });
+  ['s1-week-blank', 's2-month-blank', 's3-day-blank', 's4-year-blank'].forEach(doc);
   paletteSlide();
-  ['훈련 1개', '훈련 2개', '훈련 3개', '훈련 4개'].forEach((n, i) => full('p-' + String(6 + i).padStart(2, '0') + '.jpg', n + ' 빈 양식(운동장 선)', NOTE));
-  ['훈련 1개', '훈련 2개', '훈련 3개', '훈련 4개'].forEach((n, i) => full('p-' + String(10 + i).padStart(2, '0') + '.jpg', n + ' 빈 양식(모눈만)', NOTE));
-  [['x1-week-poster', '주간 일정 내보내기 예시(깔끔하게)'], ['x2-week-plain', '주간 일정 내보내기 예시(자세히)'], ['x3-month-poster', '월간 일정 내보내기 예시'], ['x4-day', '일간 일정 내보내기 예시']].forEach(a => full(a[0] + '.jpg', a[1], '스튜디오에서 실제로 내보낸 문서 예시(합성 팀)입니다.'));
+  ['ta1-field', 'ta2-field', 'ta3-field', 'ta4-field', 'tb1-field', 'tb2-field', 'tb3-field', 'tb4-field'].forEach(doc);
+  [['x1-week-poster', '주간 일정 내보내기 예시(깔끔하게)'], ['x2-week-plain', '주간 일정 내보내기 예시(자세히)'], ['x3-month-poster', '월간 일정 내보내기 예시'], ['x4-day', '일간 일정 내보내기 예시']].forEach(a => { const s = page(); s.addImage({ path: path.join(__dirname, 'pages', a[0] + '.jpg'), x: 0, y: 0, w: W, h: 8.27, altText: a[1] }); s.addNotes('스튜디오에서 실제로 내보낸 문서 예시(합성 팀)입니다. 이 쪽은 그림입니다.'); });
   await pres.writeFile({ fileName: path.join(OUT, 'process-forms.pptx') });
 })();
