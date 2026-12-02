@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>양식 받기 — PROCESS</title>
-<meta name="description" content="프로세스 스튜디오의 일정 · 훈련 내보내기와 같은 모양의 PPT 양식. 주간 일정, 월간 일정, 훈련 세션, 훈련 계획서를 받아 고쳐 쓰세요.">
+<meta name="description" content="프로세스 스튜디오의 일정 · 훈련 내보내기와 같은 모양의 PPT 양식. 주간 · 월간 일정과 훈련 1~4개 양식을 PPT 와 굿노트용 PDF 로 받으세요.">
 <meta name="theme-color" content="#F5F5F0">
 <link rel="icon" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -13,31 +13,33 @@
 <meta property="og:site_name" content="PROCESS">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="양식 받기 — PROCESS">
-<meta property="og:description" content="주간 · 월간 일정, 훈련 세션, 훈련 계획서 PPT 양식을 받아 쓰세요.">
+<meta property="og:description" content="일정 · 훈련 양식을 PPT 와 굿노트용 PDF 로 받으세요.">
 <meta property="og:url" content="https://processfootball.com/forms/">
-<meta property="og:image" content="https://processfootball.com/forms/process-weekly.jpg">
+<meta property="og:image" content="https://processfootball.com/forms/preview-weekly.jpg">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="/assets/site.css?v=3">
 <style>
-  /* 양식 받기(2026-12-02) — 일정 · 훈련 PPT 양식 네 개. 파일은 이 폴더(/forms/)에 같이 둔다. */
+  /* 양식 받기(2026-12-02) — 일정 · 훈련 양식 모음(PPT 하나 · PDF 하나). 파일은 이 폴더(/forms/)에 같이 둔다. */
   .fm-main{padding-bottom:96px}
   .fm-hd{padding:64px 0 0}
   .fm-k{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--accent)}
   .fm-hd h1{margin-top:10px;font-size:clamp(38px,6vw,52px);font-weight:900}
   .fm-hd h1 + p{margin-top:14px;max-width:56ch;color:var(--soft)}
-  .fm-group h2{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:48px 0 16px;font-size:22px}
-  .fm-group h2 small{font-size:14px;font-weight:500;color:var(--dim)}
-  .fm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
-  .fm-card{display:flex;flex-direction:column;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
-  .fm-shot{aspect-ratio:1123/794;background:#fff;border-bottom:1px solid var(--line)}
-  .fm-shot img{width:100%;height:100%;object-fit:cover}
-  .fm-body{display:flex;flex-direction:column;gap:6px;flex:1;padding:22px 24px 24px}
+  .fm-get{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding-top:36px}
+  .fm-file{display:flex;flex-direction:column;gap:6px;padding:26px 28px 28px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
   .fm-meta{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.06em;color:var(--dim)}
-  .fm-body h3{font-size:20px;font-weight:800;letter-spacing:-.035em}
-  .fm-body h3 + p{font-size:15px;line-height:1.65;color:var(--soft)}
-  .fm-dl{align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin-top:auto;padding:10px 22px;border-radius:999px;background:var(--ink);color:#fff;font-size:15px;font-weight:700;transition:transform .15s}
-  .fm-body h3 + p + .fm-dl{margin-top:14px}
+  .fm-file h2{font-size:22px;font-weight:800;letter-spacing:-.035em}
+  .fm-file h2 + p{font-size:15px;line-height:1.65;color:var(--soft)}
+  .fm-dl{align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-top:14px;padding:10px 26px;border-radius:999px;background:var(--ink);color:#fff;font-size:15.5px;font-weight:700;transition:transform .15s}
   .fm-dl:hover{transform:translateY(-1px)}
+  .fm-group h2{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:56px 0 16px;font-size:22px}
+  .fm-group h2 small{font-size:14px;font-weight:500;color:var(--dim)}
+  .fm-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 24px;list-style:none}
+  .fm-shot{aspect-ratio:842/595;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .fm-shot img{width:100%;height:100%;object-fit:cover}
+  .fm-item h3{margin-top:12px;font-size:17px;font-weight:700;letter-spacing:-.03em}
+  .fm-item p{font-size:14px;line-height:1.55;color:var(--soft)}
+  .fm-note{margin-top:22px;font-size:14.5px;color:var(--soft)}
   .fm-how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px;margin-top:64px;padding-top:8px;border-top:1px solid var(--line)}
   .fm-how div{padding:24px 0 0}
   .fm-how .n{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent)}
@@ -49,10 +51,13 @@
   .fm-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 24px;border-radius:999px;background:var(--volt);color:var(--ink);font-size:15px;font-weight:700}
   @media(max-width:760px){
     .fm-hd{padding-top:40px}
-    .fm-group h2{padding-top:36px;font-size:20px}
-    .fm-grid{grid-template-columns:minmax(0,1fr);gap:18px}
-    .fm-body{padding:18px 18px 20px}
+    .fm-get{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:28px}
+    .fm-file{padding:22px 20px 22px}
     .fm-dl{align-self:stretch}
+    .fm-group h2{padding-top:40px;font-size:20px}
+    .fm-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 14px}
+    .fm-item h3{font-size:15.5px}
+    .fm-item p{font-size:13px}
     .fm-how{grid-template-columns:minmax(0,1fr);margin-top:48px}
     .fm-cta{margin-top:48px;padding:26px 22px}
     .fm-cta a{width:100%}
@@ -87,58 +92,38 @@
   <header class="fm-hd">
     <p class="fm-k">FORMS</p>
     <h1>양식 받기</h1>
-    <p>프로세스 스튜디오의 일정 · 훈련 내보내기와 같은 모양의 양식입니다. 모두 PPT 파일이라 글자만 고쳐 바로 쓸 수 있습니다. 파일마다 1쪽은 빈 양식, 2쪽은 작성 예시입니다.</p>
+    <p>프로세스 스튜디오의 일정 · 훈련 내보내기와 같은 모양의 양식입니다. 파일 하나에 모든 양식이 들어 있습니다. 파워포인트로 고쳐 쓰려면 PPT, 굿노트에 손으로 쓰려면 PDF 를 받으세요.</p>
   </header>
-  <section class="fm-group" id="schedule">
-    <h2>일정 양식 <small>한 주 · 한 달 계획을 한 장으로</small></h2>
-    <div class="fm-grid">
-      <article class="fm-card">
-        <div class="fm-shot"><img src="process-weekly.jpg" alt="주간 일정 양식 작성 예시. 월요일부터 일요일까지 일곱 칸에 세션 시간, 주제, 강도가 적혀 있다" width="1123" height="794" loading="lazy"></div>
-        <div class="fm-body">
-          <p class="fm-meta">PPT · A4 가로 · 2쪽</p>
-          <h3>주간 일정</h3>
-          <p>요일마다 세션 시간 · 주제 · 강도 · 훈련 구성을 적습니다. 경기 날과 휴식 날 칸이 따로 있습니다.</p>
-          <a class="fm-dl" href="process-weekly.pptx" download="PROCESS-주간일정-양식.pptx">PPT 받기 <span aria-hidden="true">↓</span></a>
-        </div>
-      </article>
-      <article class="fm-card">
-        <div class="fm-shot"><img src="process-monthly.jpg" alt="월간 일정 양식 작성 예시. 달력 칸마다 훈련 주제와 강도, 경기 상대가 적혀 있다" width="1123" height="794" loading="lazy"></div>
-        <div class="fm-body">
-          <p class="fm-meta">PPT · A4 가로 · 2쪽</p>
-          <h3>월간 일정</h3>
-          <p>달력 한 장에 훈련 주제 · 강도 · 경기를 적습니다. 경기까지 남은 날(MD)을 칸마다 적을 수 있습니다.</p>
-          <a class="fm-dl" href="process-monthly.pptx" download="PROCESS-월간일정-양식.pptx">PPT 받기 <span aria-hidden="true">↓</span></a>
-        </div>
-      </article>
+  <section class="fm-get" aria-label="내려받기">
+    <div class="fm-file">
+      <p class="fm-meta">PPT · A4 가로 · 14쪽</p>
+      <h2>고쳐 쓰는 PPT</h2>
+      <p>회색 글자를 눌러 고쳐 씁니다. 빈 양식 10쪽과 작성 예시 4쪽.</p>
+      <a class="fm-dl" href="process-forms.pptx" download="PROCESS-양식-모음.pptx">PPT 받기 <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="fm-file">
+      <p class="fm-meta">PDF · A4 가로 · 10쪽</p>
+      <h2>손으로 쓰는 PDF</h2>
+      <p>굿노트 · 노타빌리티에서 열어 펜으로 씁니다. 안내 글 없이 줄만 있는 빈 양식 10쪽.</p>
+      <a class="fm-dl" href="process-forms.pdf" download="PROCESS-양식-모음.pdf">PDF 받기 <span aria-hidden="true">↓</span></a>
     </div>
   </section>
-  <section class="fm-group" id="training">
-    <h2>훈련 양식 <small>운동장에 들고 나가는 한 장</small></h2>
-    <div class="fm-grid">
-      <article class="fm-card">
-        <div class="fm-shot"><img src="process-session.jpg" alt="훈련 세션 양식 작성 예시. 한 장에 훈련 네 개의 모눈종이 그림 칸과 방법, 코칭 포인트가 있다" width="1123" height="794" loading="lazy"></div>
-        <div class="fm-body">
-          <p class="fm-meta">PPT · A4 가로 · 2쪽</p>
-          <h3>훈련 세션</h3>
-          <p>한 장에 훈련 네 개. 훈련마다 모눈종이 그림 칸 · 시간 · 방법 · 코칭 포인트를 적습니다.</p>
-          <a class="fm-dl" href="process-session.pptx" download="PROCESS-훈련세션-양식.pptx">PPT 받기 <span aria-hidden="true">↓</span></a>
-        </div>
-      </article>
-      <article class="fm-card">
-        <div class="fm-shot"><img src="process-drill.jpg" alt="훈련 계획서 양식 작성 예시. 왼쪽에 큰 모눈종이 그림 칸, 오른쪽에 방법, 코칭 포인트, 변형, 메모가 있다" width="1123" height="794" loading="lazy"></div>
-        <div class="fm-body">
-          <p class="fm-meta">PPT · A4 가로 · 2쪽</p>
-          <h3>훈련 계획서</h3>
-          <p>훈련 하나를 자세히. 큰 모눈종이 그림 칸과 시간 · 인원 · 구역 · 방법 · 코칭 포인트 · 변형을 적습니다.</p>
-          <a class="fm-dl" href="process-drill.pptx" download="PROCESS-훈련계획서-양식.pptx">PPT 받기 <span aria-hidden="true">↓</span></a>
-        </div>
-      </article>
-    </div>
+  <section class="fm-group" id="inside">
+    <h2>들어 있는 양식 <small>일정 2 · 훈련 8</small></h2>
+    <ul class="fm-list">
+      <li class="fm-item"><div class="fm-shot"><img src="preview-weekly.jpg" alt="주간 일정 양식 작성 예시" width="842" height="595" loading="lazy"></div><h3>주간 일정</h3><p>요일 일곱 칸 · 세션 · 강도 · 경기 날</p></li>
+      <li class="fm-item"><div class="fm-shot"><img src="preview-monthly.jpg" alt="월간 일정 양식 작성 예시" width="842" height="595" loading="lazy"></div><h3>월간 일정</h3><p>달력 한 장 · 훈련 주제 · 경기 · MD</p></li>
+      <li class="fm-item"><div class="fm-shot"><img src="preview-train1.jpg" alt="훈련 한 개를 자세히 적는 양식 작성 예시" width="842" height="595" loading="lazy"></div><h3>훈련 1개</h3><p>큰 그림 칸 + 방법 · 코칭 포인트 · 변형</p></li>
+      <li class="fm-item"><div class="fm-shot"><img src="preview-train2.jpg" alt="훈련 두 개 양식" width="842" height="595" loading="lazy"></div><h3>훈련 2개</h3><p>한 장에 두 개 · 넓은 메모 칸</p></li>
+      <li class="fm-item"><div class="fm-shot"><img src="preview-train3.jpg" alt="훈련 세 개 양식" width="842" height="595" loading="lazy"></div><h3>훈련 3개</h3><p>한 장에 세 개 · 세로로 긴 메모 칸</p></li>
+      <li class="fm-item"><div class="fm-shot"><img src="preview-train4.jpg" alt="운동장 선 없이 모눈만 있는 훈련 네 개 양식" width="842" height="595" loading="lazy"></div><h3>훈련 4개</h3><p>한 장에 네 개 · 현장 시트</p></li>
+    </ul>
+    <p class="fm-note">훈련 양식 넷(1 · 2 · 3 · 4개)은 그림 칸이 두 가지입니다. 모눈종이에 운동장 선이 있는 것, 운동장 선 없이 모눈만 있는 것.</p>
   </section>
   <section class="fm-how" aria-label="쓰는 법">
-    <div><span class="n">01</span><h3>받아서 엽니다</h3><p>파워포인트 · 키노트 · 구글 슬라이드에서 열립니다. 1쪽이 빈 양식, 2쪽이 작성 예시입니다.</p></div>
-    <div><span class="n">02</span><h3>회색 글자를 고칩니다</h3><p>회색 글자를 눌러 우리 팀 내용으로 바꿉니다. 경기 · 휴식 칸, 강도 표시, 선수 · 화살표는 2쪽에서 복사해 씁니다.</p></div>
-    <div><span class="n">03</span><h3>인쇄하거나 PDF 로</h3><p>A4 가로로 인쇄하거나 PDF 로 저장해 선수들에게 보냅니다. 모눈종이 칸에는 직접 그린 그림을 붙여도 됩니다.</p></div>
+    <div><span class="n">01</span><h3>PPT 로 쓸 때</h3><p>파워포인트 · 키노트 · 구글 슬라이드에서 엽니다. 쓸 쪽만 남기고 회색 글자를 고칩니다. 선수 · 화살표 · 강도 표시는 작성 예시 쪽에서 복사합니다.</p></div>
+    <div><span class="n">02</span><h3>굿노트로 쓸 때</h3><p>PDF 를 굿노트로 가져옵니다. 쓸 쪽을 복제해 가며 펜으로 그리고 적습니다.</p></div>
+    <div><span class="n">03</span><h3>인쇄하거나 보내기</h3><p>A4 가로로 인쇄하거나 PDF 로 저장해 선수들에게 보냅니다.</p></div>
   </section>
   <section class="fm-cta">
     <div><h2>스튜디오에서는 자동으로 만들어집니다</h2><p>일정과 훈련을 넣으면 같은 모양의 문서가 PDF 한 장으로 나옵니다.</p></div>
