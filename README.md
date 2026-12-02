@@ -9,6 +9,7 @@
 | --- | --- |
 | `index.html` | 메인 홈페이지 |
 | `course.html` | 전력분석 강의 (입문·심화 8강) |
+| `guide.html` | 스튜디오 사용법 (영상 3개 · `videos/`) |
 | `manifest.json` | PWA 설정 (앱 설치용) |
 | `sw.js` | 서비스 워커 (오프라인 캐시) |
 | `icon-192.png`, `icon-512.png` | 앱 아이콘 |
