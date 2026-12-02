@@ -146,15 +146,9 @@ async function monthlyDeck() {
   await pres.writeFile({ fileName: path.join(OUT, 'process-monthly.pptx') });
 }
 
-// ── 운동장 그림(선만 — 위에 자기 그림을 붙여도 된다)
+// ── 운동장 칸 = 모눈종이(30×20칸 · 같은 굵기의 옅은 선만 — 굵은 선 없음). 그림 한 장이라 위에 자유롭게 그린다
 function pitch(s, x, y, w, h) {
-  const L = { color: 'B8BEC7', width: 0.75 }, box = (bx, by, bw, bh) => s.addShape(pres.ShapeType.rect, { x: bx, y: by, w: bw, h: bh, fill: { color: 'FFFFFF', transparency: 100 }, line: Object.assign({}, L) });
-  s.addShape(pres.ShapeType.rect, { x, y, w, h, fill: { color: 'F6F7F4' }, line: Object.assign({}, L) });
-  s.addShape(pres.ShapeType.line, { x: x + w / 2, y, w: 0, h, line: Object.assign({}, L) });
-  const r = h * 0.14; s.addShape(pres.ShapeType.ellipse, { x: x + w / 2 - r, y: y + h / 2 - r, w: r * 2, h: r * 2, fill: { color: 'FFFFFF', transparency: 100 }, line: Object.assign({}, L) });
-  const pw = w * 0.157, ph = h * 0.59, gw = w * 0.052, gh = h * 0.27;
-  box(x, y + (h - ph) / 2, pw, ph); box(x + w - pw, y + (h - ph) / 2, pw, ph);
-  box(x, y + (h - gh) / 2, gw, gh); box(x + w - gw, y + (h - gh) / 2, gw, gh);
+  s.addImage({ path: path.join(__dirname, 'grid.png'), x, y, w, h, altText: '모눈종이' });
 }
 function tok(s, x, y, color, label) {
   s.addText(label || '', { isTextBox: true, shape: pres.ShapeType.ellipse, x: x - 0.09, y: y - 0.09, w: 0.18, h: 0.18, margin: 0, fontFace: F, fontSize: 6, bold: true, color: 'FFFFFF', align: 'center', valign: 'mid', fill: { color }, line: { color: 'FFFFFF', width: 0.75 } });
@@ -184,7 +178,7 @@ async function sessionDeck() {
     T(s, d.name, { x: x + 0.45, y: y + 0.09, w: KW - 2.4, h: 0.26, fontSize: 11.5, bold: true, color: c, valign: 'mid' });
     pill(s, d.tag, x + KW - 1.85, y + 0.125, 0.75, ph ? FAINT : MUTED, 'FFFFFF', ph ? BAND : FAINT, ph);
     T(s, d.min, { x: x + KW - 1.05, y: y + 0.09, w: 0.95, h: 0.26, fontSize: 10.5, bold: true, color: c, align: 'right', valign: 'mid' });
-    const py = y + 0.45, phh = KH - 0.45 - 0.72, pw = Math.min(KW - 0.2, phh * 105 / 68), px = x + (KW - pw) / 2;
+    const py = y + 0.45, phh = KH - 0.45 - 0.72, pw = Math.min(KW - 0.2, phh * 1.5), px = x + (KW - pw) / 2;
     pitch(s, px, py, pw, phh); if (d.play) play(s, px, py, pw, phh, d.play);
     T(s, [{ text: '방법  ', options: { bold: true, color: ph ? FAINT : INK } }, { text: d.how, options: { color: ph ? FAINT : MUTED } }], { x: x + 0.1, y: y + KH - 0.64, w: KW - 0.2, h: 0.28, fontSize: 8, valign: 'mid' });
     T(s, [{ text: '☞ 코칭  ', options: { bold: true, color: ph ? FAINT : INK } }, { text: d.co, options: { color: ph ? FAINT : MUTED } }], { x: x + 0.1, y: y + KH - 0.34, w: KW - 0.2, h: 0.28, fontSize: 8, valign: 'mid' });
@@ -192,7 +186,7 @@ async function sessionDeck() {
   let s = pres.addSlide(); s.background = { color: 'FFFFFF' };
   head2(s, '팀 이름 · 0월 0일(요일) 00:00 · MD±0', '훈련 세션 제목', '총 00분 · 4개 · RPE 0', true);
   for (let k = 0; k < 4; k++) card(s, k, { name: '훈련 이름', tag: '주제', min: '00분 × 0', how: '구역 크기 · 인원 · 진행 방법', co: '코칭 포인트 한두 가지' }, true);
-  s.addNotes('쓰는 법: 회색 글자를 고쳐 씁니다. 운동장 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다. 선수 · 화살표는 2쪽 예시에서 복사해 쓸 수 있습니다. 훈련이 넷보다 많으면 슬라이드를 복제합니다.');
+  s.addNotes('쓰는 법: 회색 글자를 고쳐 씁니다. 모눈종이 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다. 선수 · 화살표는 2쪽 예시에서 복사해 쓸 수 있습니다. 훈련이 넷보다 많으면 슬라이드를 복제합니다.');
   s = pres.addSlide(); s.background = { color: 'FFFFFF' };
   head2(s, '프로세스FC · 12월 8일(화) 16:00 · MD-4 (작성 예시)', '압박 · 전환', '총 90분 · 4개 · RPE 8', false);
   [{ name: '론도 4v2', tag: '워밍업', min: '3분 × 4', play: 'rondo', how: '10×10m · 4v2 · 2터치 · 빼앗기면 수비 교대', co: '받기 전 주변 보기 · 몸 방향 열기' },
@@ -206,7 +200,7 @@ async function sessionDeck() {
 async function drillDeck() {
   deck('PROCESS 훈련 계획서 양식');
   function one(s, d, ph) {
-    const c = ph ? FAINT : INK, m = ph ? FAINT : MUTED, px = MX, py = 1.55, pw = 6.95, phh = pw * 68 / 105;
+    const c = ph ? FAINT : INK, m = ph ? FAINT : MUTED, px = MX, py = 1.55, pw = 6.95, phh = pw / 1.5;
     pitch(s, px, py, pw, phh); if (d.play) play(s, px, py, pw, phh, d.play);
     const fy = py + phh + 0.2, fw = pw / 4;
     d.facts.forEach((f, i) => {
@@ -226,7 +220,7 @@ async function drillDeck() {
   let s = pres.addSlide(); s.background = { color: 'FFFFFF' };
   head2(s, '팀 이름 · 주제', '훈련 이름', '0월 0일 · MD±0', true);
   one(s, { facts: [['시간', '00분 × 0'], ['인원', '0v0+0'], ['구역', '00×00m'], ['강도', 'RPE 0']], kit: '공 · 콘 · 조끼 · 미니골', secs: [['방법', ['준비: 구역과 인원 배치', '진행: 시작 방법과 규칙', '득점 · 교대 방법'], 1.75], ['코칭 포인트', ['공을 가졌을 때', '공을 잃은 순간', '공이 없을 때'], 1.75], ['변형', ['쉽게: 구역을 넓게 · 터치 제한 없이', '어렵게: 구역을 좁게 · 터치 제한'], 1.4], ['메모', ['훈련 뒤 느낀 점을 적습니다'], 1.1]] }, true);
-  s.addNotes('쓰는 법: 회색 글자를 고쳐 씁니다. 운동장 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다. 선수 · 화살표는 2쪽 예시에서 복사해 쓸 수 있습니다.');
+  s.addNotes('쓰는 법: 회색 글자를 고쳐 씁니다. 모눈종이 칸에는 직접 그리거나, 프로세스 스튜디오 작전판에서 내보낸 그림(PNG)을 붙여 넣습니다. 선수 · 화살표는 2쪽 예시에서 복사해 쓸 수 있습니다.');
   s = pres.addSlide(); s.background = { color: 'FFFFFF' };
   head2(s, '프로세스FC · 전환 (작성 예시)', '4v4+3 전환 게임', '12월 8일 · MD-4', false);
   one(s, { play: 'trans', facts: [['시간', '4분 × 5'], ['인원', '4v4+3'], ['구역', '30×25m'], ['강도', 'RPE 8']], kit: '공 10 · 콘 8 · 조끼 3색 · 세트 사이 휴식 2분', secs: [['방법', ['두 팀 4명씩, 중립 3명(노랑)은 공 가진 팀 편', '패스 8개를 이으면 1점', '빼앗은 팀은 5초 안에 반대 구역 중립에게 연결하면 2점'], 1.75], ['코칭 포인트', ['잃은 순간: 가장 가까운 선수가 바로 압박, 나머지는 패스 길 차단', '빼앗은 순간: 첫 패스는 앞으로', '중립 선수는 늘 공과 대각선'], 1.75], ['변형', ['쉽게: 구역 35×30m · 중립 터치 자유', '어렵게: 2터치 · 전환 제한 3초'], 1.4], ['메모', ['3세트부터 압박 강도가 떨어짐 — 다음엔 3분 × 6 으로'], 1.1]] }, false);
