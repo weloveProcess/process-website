@@ -1,7 +1,7 @@
 /* 내가 감독이라면 — 화면. 진행은 이 기기(localStorage)에만 저장한다. */
 (function () {
   'use strict';
-  var D = window.MGDATA, MG = window.MG, BD = window.MGBoard, KEY = 'process_manager_v1';
+  var D = window.MGDATA, MG = window.MG, BD = window.MGBoard, MK = window.MGMarket, KEY = 'process_manager_v1';
   var app = document.getElementById('app'), S = null, timer = null, rng = Math.random;
   var STAGE = { group: '조별리그', r16: '16강', qf: '8강', sf: '4강', f: '결승' };
   var NEXT = { r16: 'qf', qf: 'sf', sf: 'f' };
@@ -11,18 +11,26 @@
   var quiet = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function T() { return D[S.mode]; }
-  function P(id) { var s = T().squad; for (var i = 0; i < s.length; i++) if (s[i].id === id) return s[i]; return null; }
+  /* 선수: 자료(data.js) + 영입한 선수(S.extra)에 이 저장의 성장(S.dev)을 얹은 사본 */
+  var PC = {};
+  function base(id) { var s = T().squad, i; for (i = 0; i < s.length; i++) if (s[i].id === id) return s[i]; for (i = 0; i < S.extra.length; i++) if (S.extra[i].id === id) return S.extra[i]; return null; }
+  function P(id) {
+    var c = PC[id]; if (c && c.__s === S) return c;
+    var b = base(id); if (!b) return null;
+    c = {}; for (var k in b) if (k !== 's') c[k] = b[k];
+    c.o = b.o + (S.dev[id] || 0); Object.defineProperty(c, '__s', { value: S, enumerable: false }); PC[id] = c; return c;
+  }
   function squad() { return S.squad.map(P); }
   function h(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { S.unsaved = true; } }
-  function load() { try { var r = localStorage.getItem(KEY); var o = r ? JSON.parse(r) : null; if (!o || o.v !== 1 || !D[o.mode]) return null; o.tac = MG.fill(o.tac); if (o.m && !o.m.played) o.m = null, o.scr = o.scr === 'live' || o.scr === 'result' ? 'hub' : o.scr; o.roles = o.roles || []; return o; } catch (e) { return null; } }
+  function load() { try { var r = localStorage.getItem(KEY); var o = r ? JSON.parse(r) : null; if (!o || o.v !== 1 || !D[o.mode]) return null; o.tac = MG.fill(o.tac); if (o.m && !o.m.played) o.m = null, o.scr = o.scr === 'live' || o.scr === 'result' ? 'hub' : o.scr; o.roles = o.roles || []; o.extra = o.extra || []; o.dev = o.dev || {}; o.train = o.train || 'rest'; if (o.mu && o.mu.cash == null) o.mu.cash = 1500; return o; } catch (e) { return null; } }
   function wipe() { try { localStorage.removeItem(KEY); } catch (e) { S = null; } }
   function pickOne(a) { return a[Math.floor(rng() * a.length)]; }
   function power(o) { return Math.round((o.att + o.def) / 2); }
 
   /* ───── 새 게임 ───── */
   function newGame(mode) {
-    S = { v: 1, mode: mode, squad: [], st: {}, out: {}, form: '4-2-3-1', xi: [], tac: MG.fill({}), roles: [], tab: 'att', log: [], scr: 'hub', m: null, end: null };
+    S = { v: 1, mode: mode, squad: [], st: {}, out: {}, form: '4-2-3-1', xi: [], tac: MG.fill({}), roles: [], extra: [], dev: {}, train: 'rest', seq: 0, tab: 'att', log: [], scr: 'hub', m: null, end: null };
     var t = T();
     if (t.pick) {
       var gk = t.squad.filter(function (p) { return p.p === 'GK'; }).slice(0, 3);
@@ -44,7 +52,7 @@
       S.kr = { g: g, t: [0, 1, 2, 3].map(MG.row), md: 0, stage: 'group', faced: g.slice(), ko: -1 };
     } else {
       var rows = []; for (i = 0; i < 20; i++) rows.push(MG.row(i));
-      S.mu = { fx: MG.fixtures(20, rng), t: rows, rd: 0 };
+      S.mu = { fx: MG.fixtures(20, rng), t: rows, rd: 0, cash: 1500, mkt: null };
     }
     fixXI(true); S.scr = 'hub';
   }
@@ -91,6 +99,7 @@
   function seg(len) {
     var m = S.m, xi = liveXI(), r = MG.ratings(xi), pl = MG.plan(r, m.opp, S.tac, m.home, roleList());
     var tired = r.stam < 66, x = MG.playSeg(pl, xi, m.min, len, m.mood, tired, rng);
+    if (S.train === 'att') pl.lf *= 1.05; else if (S.train === 'def') pl.la *= .95; else if (S.train === 'sp') { pl.sf *= 1.18; pl.sa *= .88; }
     m.r = r; m.pl = pl; if (tired) m.tired = true;
     m.q = x.ev; m.sh += x.sh; m.shA += x.shA; m.xg += x.xg; m.xgA += x.xgA;
     m.poss = Math.round((m.poss * m.min + pl.poss * len) / (m.min + len));
@@ -137,7 +146,12 @@
       if (S.st[id] < 45 && m.played[id] > 30 && rng() < .22) { S.out[id] = 2; m.hurt.push(P(id).n); }
       S.st[id] = Math.max(25, Math.round(S.st[id] - cost * m.played[id] / 90));
     });
-    S.squad.forEach(function (id) { S.st[id] = Math.min(100, S.st[id] + REC[S.mode]); });
+    var rec = REC[S.mode] + (S.train === 'rest' ? 7 : S.train === 'grow' ? -4 : 0);
+    S.squad.forEach(function (id) { S.st[id] = Math.min(100, S.st[id] + rec); });
+    m.grew = [];
+    if (S.train === 'grow') squad().filter(function (p) { return MK.age(p) <= 23 && p.o < 90; }).forEach(function (p) {
+      if (rng() < .1) { S.dev[p.id] = (S.dev[p.id] || 0) + 1; delete PC[p.id]; m.grew.push(p.n); }
+    });
 
     if (S.mode === 'kr') {
       var k = S.kr;
@@ -220,9 +234,60 @@
     if (full) s += '<p><i>수비</i>' + MG.SCOUT.b[o.b] + '</p><p><i>압박</i>' + MG.SCOUT.pr[o.pr] + '</p><p><i>공격</i>' + MG.SCOUT.at[o.at] + '</p><p><i>코너킥 수비</i>' + MG.SCOUT.sp[o.sp] + '</p>';
     return s + '</div>';
   }
+  var TRAIN = [['rest', '회복'], ['att', '공격 전술'], ['def', '수비 전술'], ['sp', '세트피스'], ['grow', '개인 기량']];
+  var TRAIN_SAY = { rest: '체력이 더 빨리 돌아옵니다.', att: '다음 경기 득점 기회가 조금 늘어납니다.', def: '다음 경기 실점 위험이 조금 줄어듭니다.', sp: '다음 경기 세트피스 공격과 수비가 좋아집니다.', grow: '23살 이하 선수가 가끔 성장합니다. 대신 체력이 덜 돌아옵니다.' };
+
+  /* ───── 이적 시장 (맨유 시즌: 개막 전 · 19라운드 뒤) ───── */
+  function mktOpen() { return S.mode === 'mu' && !S.end && (S.mu.rd === 0 || S.mu.rd === 19); }
+  function mkt() {
+    var u = S.mu;
+    if (!u.mkt || u.mkt.rd !== u.rd) u.mkt = { rd: u.rd, t: MK.scout(squad(), T().opps.map(function (o) { return o.n; }), rng, ++S.seq), offers: {}, more: 0 };
+    return u.mkt;
+  }
+  function vMarket() {
+    var k = mkt(), tab = S.mtab || 'buy', s = bar('이적 시장', '예산 ' + MK.money(S.mu.cash) + ' · 선수단 ' + S.squad.length + '명');
+    s += '<div class="tabs two" role="tablist"><button role="tab" class="tab' + (tab === 'buy' ? ' on' : '') + '" data-act="mtab" data-t="buy">스카우트 추천</button><button role="tab" class="tab' + (tab === 'sell' ? ' on' : '') + '" data-act="mtab" data-t="sell">선수 팔기</button></div>';
+    if (tab === 'buy') {
+      var nd = MK.needs(squad()).slice(0, 3);
+      s += '<div class="box"><h3>스카우트 보고</h3><p class="fine">' + nd.map(function (x) { return MG.ROLE_KO[x.role] + (x.n < MK.WANT[x.role] ? '(' + x.n + '명뿐)' : '(주전 ' + x.lv + ')'); }).join(', ') + ' 보강을 권합니다. 능력치는 추정 범위이고, 데려와 봐야 정확히 압니다.</p></div><div class="list">';
+      k.t.forEach(function (t, i) {
+        var st = t.st === 'in' ? '영입 완료' : t.st === 'no' ? '협상 결렬' : t.st === 'ref' ? '선수가 거절' : '';
+        s += '<button class="prow tg' + (st ? ' done' : '') + '" data-act="target" data-i="' + i + '"' + (st ? ' disabled' : '') + '><span class="pos">' + t.p.p + '</span><b>' + h(t.p.n) + '</b><span class="num">' + (t.st === 'in' ? t.p.o : t.est[0] + '~' + t.est[1]) + '</span><span class="st' + (!st && t.ask > S.mu.cash ? ' low' : '') + '">' + (st || MK.money(t.ask)) + '</span><span class="attrs"><i>' + t.p.g + '살</i><i>' + h(t.club) + '</i><i>' + t.say + '</i></span></button>';
+      });
+      s += '</div><div class="box"><h3>더 찾아보기 · 10억</h3><div class="chips">' + Object.keys(MK.WANT).map(function (r) { return '<button class="chip" data-act="more" data-r="' + r + '"' + (S.mu.cash < 10 ? ' disabled' : '') + '>' + r + '</button>'; }).join('') + '</div><p class="fine">포지션을 고르면 스카우트가 후보 셋을 더 찾아옵니다.</p></div>';
+    } else {
+      s += '<p class="fine">제안가는 이번 이적 시장 동안 그대로입니다. 선수단은 18명 아래로, 골키퍼는 2명 아래로 줄일 수 없습니다.</p><div class="list">';
+      squad().slice().sort(function (a, b) { return b.o - a.o; }).forEach(function (p) {
+        if (k.offers[p.id] == null) k.offers[p.id] = MK.sellOffer(p, rng);
+        s += '<button class="prow tg" data-act="sellask" data-id="' + p.id + '"><span class="pos">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num">' + p.o + '</span><span class="st">' + MK.money(k.offers[p.id]) + '</span><span class="attrs"><i>' + MK.age(p) + '살</i>' + (S.xi.indexOf(p.id) >= 0 ? '<i class="hi">선발</i>' : '') + '</span></button>';
+      });
+      s += '</div>';
+    }
+    save();
+    return s + '<footer class="dock"><button class="btn" data-act="go" data-scr="hub">돌아가기</button></footer>';
+  }
+  function dealSheet(html) { return '<div class="shade" data-act="close"></div><div class="sheet deal" role="dialog">' + html + '</div>'; }
+  function targetSheet(i) {
+    var t = mkt().t[i], cash = S.mu.cash, low = Math.round(t.ask * .9 / 5) * 5;
+    return dealSheet('<h3>' + h(t.p.n) + '<button class="x" data-act="close" aria-label="닫기">✕</button></h3><p class="fine">' + MG.ROLE_KO[t.p.p] + ' · ' + t.p.g + '살 · ' + h(t.club) + ' · 추정 능력 ' + t.est[0] + '~' + t.est[1] + '</p><p>' + t.say + '</p>'
+      + '<p class="price">요구액 <b>' + MK.money(t.ask) + '</b><span>예산 ' + MK.money(cash) + '</span></p>'
+      + (t.ask > cash ? '<p class="no">예산이 모자랍니다. 선수를 팔아 돈을 만들거나 깎아서 제안해 보세요.</p>' : '')
+      + '<div class="pair"><button class="btn ghost" data-act="bid" data-i="' + i + '" data-v="' + low + '"' + (low > cash ? ' disabled' : '') + '>' + MK.money(low) + '에 제안</button><button class="btn" data-act="bid" data-i="' + i + '" data-v="' + t.ask + '"' + (t.ask > cash ? ' disabled' : '') + '>요구액에 영입</button></div><p class="fine">깎아서 제안하면 거절당할 수 있고, 거절당하면 이번 시장에서는 다시 협상할 수 없습니다.</p>');
+  }
+  function sellSheet(id) {
+    var p = P(id), offer = mkt().offers[id], gk = squad().filter(function (x) { return x.p === 'GK'; }).length;
+    var block = S.squad.length <= 18 ? '선수단이 18명이라 더 팔 수 없습니다.' : p.p === 'GK' && gk <= 2 ? '골키퍼가 2명뿐이라 팔 수 없습니다.' : '';
+    return dealSheet('<h3>' + h(p.n) + '<button class="x" data-act="close" aria-label="닫기">✕</button></h3><p class="fine">' + MG.ROLE_KO[p.p] + ' · ' + MK.age(p) + '살 · 능력 ' + p.o + '</p>' + attrLine(p)
+      + '<p class="price">제안가 <b>' + MK.money(offer) + '</b></p>' + (block ? '<p class="no">' + block + '</p>' : '')
+      + '<button class="btn" data-act="sell" data-id="' + id + '"' + (block ? ' disabled' : '') + '>' + MK.money(offer) + '에 팔기</button><p class="fine">팔면 되돌릴 수 없습니다.</p>');
+  }
+  function toast(text) { var o = document.getElementById('toast'); if (o) o.remove(); app.insertAdjacentHTML('beforeend', '<div class="toast" id="toast" role="status">' + h(text) + '</div>'); setTimeout(function () { var x = document.getElementById('toast'); if (x) x.remove(); }, 3200); }
+
   function vHub() {
     var t = T(), nm = nextMatch(), s = bar(t.name, S.mode === 'mu' ? (S.mu.rd) + ' / 38 경기' : STAGE[S.kr.stage]);
     s += oppCard(nm, true);
+    if (mktOpen()) s += '<button class="card mkt" data-act="go" data-scr="market"><span class="tag">이적 시장 열림</span><b>예산 ' + MK.money(S.mu.cash) + '</b><small>스카우트 추천을 보고 영입하거나 선수를 팝니다. 다음 경기를 치르면 닫힙니다.</small></button>';
+    s += '<div class="box"><h3>이번 주 훈련</h3><div class="chips">' + TRAIN.map(function (t) { return '<button class="chip' + (S.train === t[0] ? ' on' : '') + '" data-act="train" data-v="' + t[0] + '" aria-pressed="' + (S.train === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><p class="fine">' + TRAIN_SAY[S.train] + '</p></div>';
     var tired = squad().filter(function (p) { return S.st[p.id] < 70 || S.out[p.id]; }).sort(function (a, b) { return S.st[a.id] - S.st[b.id]; }).slice(0, 6);
     if (tired.length) {
       s += '<div class="box"><h3>몸 상태</h3><div class="chips">';
@@ -335,6 +400,7 @@
       s += '</div>';
     });
     if (m.tired) s += '<p class="no">후반에 체력이 떨어졌습니다. 덜 지친 선수를 쓰거나 압박을 낮춰 보세요.</p>';
+    if (m.grew && m.grew.length) s += '<p class="ok">성장: ' + h(m.grew.join(', ')) + ' · 능력치 +1</p>';
     if (m.hurt.length) s += '<p class="no">부상: ' + h(m.hurt.join(', ')) + ' · 2경기 결장</p>';
     s += '</div>';
     return s + '<footer class="dock"><button class="btn" data-act="next">' + (S.end ? '최종 성적 보기' : '다음 경기') + '</button></footer>';
@@ -385,7 +451,7 @@
     var scr = S ? S.scr : 'home';
     if (S && scr === 'live' && S.m && S.m.done) scr = S.scr = 'result';
     app.className = 'app s-' + scr;
-    app.innerHTML = { home: vHome, pick: vPick, hub: vHub, lineup: vLineup, tactics: vTactics, live: vLive, result: vResult, end: vEnd }[scr]();
+    app.innerHTML = { home: vHome, pick: vPick, hub: vHub, market: vMarket, lineup: vLineup, tactics: vTactics, live: vLive, result: vResult, end: vEnd }[scr]();
     window.scrollTo(0, 0);
     if (scr === 'live') startLive();
     var me = app.querySelector('.scroll .me'); if (me) me.closest('.scroll').scrollTop = Math.max(0, me.offsetTop - 130);
@@ -419,6 +485,23 @@
     else if (a === 'mood') { S.m.mood = b.getAttribute('data-v'); S.m.dirty = true; save(); panel(); }
     else if (a === 'next') { S.scr = S.end ? 'end' : 'hub'; S.m = null; save(); render(); }
     else if (a === 'share') share();
+    else if (a === 'train') { S.train = b.getAttribute('data-v'); save(); var y5 = window.scrollY; render(); window.scrollTo(0, y5); }
+    else if (a === 'mtab') { S.mtab = b.getAttribute('data-t'); render(); }
+    else if (a === 'target') app.insertAdjacentHTML('beforeend', targetSheet(+b.getAttribute('data-i')));
+    else if (a === 'sellask') app.insertAdjacentHTML('beforeend', sellSheet(id));
+    else if (a === 'more') { S.mu.cash -= 10; var k2 = mkt(); k2.t = MK.scout(squad(), T().opps.map(function (o) { return o.n; }), rng, ++S.seq, b.getAttribute('data-r')).concat(k2.t); save(); render(); toast('스카우트가 후보 셋을 더 찾아왔습니다'); }
+    else if (a === 'bid') {
+      var t2 = mkt().t[+b.getAttribute('data-i')], off = +b.getAttribute('data-v'), msg;
+      if (off > S.mu.cash) return;
+      if (!MK.bid(t2.ask, off, rng)) { t2.st = 'no'; msg = '제안이 거절됐습니다. ' + t2.p.n + ' 협상은 끝났습니다.'; }
+      else if (t2.p.o >= 85 && rng() < .2) { t2.st = 'ref'; msg = '선수가 이적을 원하지 않습니다 · ' + t2.p.n; }
+      else { t2.st = 'in'; S.mu.cash -= off; S.extra.push(t2.p); S.squad.push(t2.p.id); S.st[t2.p.id] = 100; msg = t2.p.n + ' 영입 · ' + MK.money(off) + ' · 실제 능력 ' + t2.p.o; }
+      save(); closeSheet(); render(); toast(msg);
+    }
+    else if (a === 'sell') {
+      var sp = P(id), pay = mkt().offers[id]; S.squad.splice(S.squad.indexOf(id), 1); S.mu.cash += pay; delete mkt().offers[id];
+      fixXI(false); save(); closeSheet(); render(); toast(sp.n + ' 판매 · ' + MK.money(pay));
+    }
   });
   app.addEventListener('toggle', function (e) { if (S && e.target.classList && e.target.classList.contains('scout')) S.scoutOpen = e.target.open; }, true);
   app.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('role') === 'button' && e.target.closest('svg')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
