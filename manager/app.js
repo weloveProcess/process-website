@@ -139,7 +139,7 @@
     } else if (e.t === 'foul') st.fl[i]++;
     else if (e.t === 'yc') { st.fl[i]++; st.yc[i]++; e.text = (e.us ? who : '상대') + ' 경고'; show(e); }
     else if (e.t === 'off') st.off[i]++;
-    if (!fast() && PT) PT.event(e);
+    if (!fast() && PT && e.t === 'shot' && (e.res === 'save' || e.res === 'post')) PT.event(e);   /* 화면으로 보여 주는 것은 유효 슛 · 골대뿐 */
   }
   function show(e) { var m = S.m; (m.mv || (m.mv = [])).push(e); var tl = document.getElementById('tl'); if (tl) tl.insertAdjacentHTML('afterbegin', evLi(e)); }
   function kick() {
