@@ -241,9 +241,11 @@
   function mktOpen() { return S.mode === 'mu' && !S.end && (S.mu.rd === 0 || S.mu.rd === 19); }
   function mkt() {
     var u = S.mu;
-    if (!u.mkt || u.mkt.rd !== u.rd) u.mkt = { rd: u.rd, t: MK.scout(squad(), T().opps.map(function (o) { return o.n; }), rng, ++S.seq), offers: {}, more: 0 };
+    if (!u.mkt || u.mkt.rd !== u.rd) u.mkt = { rd: u.rd, t: MK.scout(squad(), T().opps.map(function (o) { return o.n; }), rng, ++S.seq, null, T().pool, seen()), offers: {}, more: 0 };
     return u.mkt;
   }
+  /* 이미 데려왔거나 지금 목록에 있는 선수는 다시 추천하지 않는다 */
+  function seen() { var o = {}; S.extra.forEach(function (p) { o[p.id] = 1; }); if (S.mu.mkt) S.mu.mkt.t.forEach(function (t) { o[t.p.id] = 1; }); return o; }
   function vMarket() {
     var k = mkt(), tab = S.mtab || 'buy', s = bar('이적 시장', '예산 ' + MK.money(S.mu.cash) + ' · 선수단 ' + S.squad.length + '명');
     s += '<div class="tabs two" role="tablist"><button role="tab" class="tab' + (tab === 'buy' ? ' on' : '') + '" data-act="mtab" data-t="buy">스카우트 추천</button><button role="tab" class="tab' + (tab === 'sell' ? ' on' : '') + '" data-act="mtab" data-t="sell">선수 팔기</button></div>';
@@ -489,7 +491,7 @@
     else if (a === 'mtab') { S.mtab = b.getAttribute('data-t'); render(); }
     else if (a === 'target') app.insertAdjacentHTML('beforeend', targetSheet(+b.getAttribute('data-i')));
     else if (a === 'sellask') app.insertAdjacentHTML('beforeend', sellSheet(id));
-    else if (a === 'more') { S.mu.cash -= 10; var k2 = mkt(); k2.t = MK.scout(squad(), T().opps.map(function (o) { return o.n; }), rng, ++S.seq, b.getAttribute('data-r')).concat(k2.t); save(); render(); toast('스카우트가 후보 셋을 더 찾아왔습니다'); }
+    else if (a === 'more') { S.mu.cash -= 10; var k2 = mkt(); k2.t = MK.scout(squad(), T().opps.map(function (o) { return o.n; }), rng, ++S.seq, b.getAttribute('data-r'), T().pool, seen()).concat(k2.t); save(); render(); toast('스카우트가 후보 셋을 더 찾아왔습니다'); }
     else if (a === 'bid') {
       var t2 = mkt().t[+b.getAttribute('data-i')], off = +b.getAttribute('data-v'), msg;
       if (off > S.mu.cash) return;

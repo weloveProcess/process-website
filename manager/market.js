@@ -1,5 +1,5 @@
 /* 내가 감독이라면 — 이적 시장(화면 없음 · 셈만).
-   스카우트가 약한 포지션을 찾아 후보를 추천한다. 후보는 지어낸 선수다(실제 선수 아님).
+   스카우트가 약한 포지션을 찾아 후보를 추천한다. 후보는 data.js 의 pool(다른 구단 선수)에서 고르고, 모자라면 지어낸 선수로 채운다.
    돈은 «억» 단위. */
 (function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(require('./engine.js')); else root.MGMarket = f(root.MG); })(this, function (MG) {
   var FIRST = ['루카', '마테오', '다니', '요나스', '페드로', '엔조', '카이', '노아', '리암', '티아고', '세쿠', '이브라', '율리안', '마르코', '안드레', '빅토르', '오스카', '레온', '주앙', '사무'];
@@ -35,11 +35,26 @@
     return { p: p, club: pick(clubs, rng), est: [lo, lo + err * 2], ask: round5(value(p) * (1 + rng() * .35)),
       say: (up ? '주전감' : '백업') + ' · ' + ATTR_KO[k] + (x[k] >= 6 ? ' 능력이 아주 좋습니다' : ' 능력이 좋습니다') };
   }
-  /* 급한 포지션 셋에 두 명씩(주전감 하나 · 백업 하나). role 을 주면 그 포지션만 셋 */
-  function scout(players, clubs, rng, seq, role) {
-    var nd = needs(players), out = [], i = 0;
-    if (role) { var lv = 70; nd.forEach(function (x) { if (x.role === role) lv = x.lv; }); for (; i < 3; i++) out.push(target(role, lv, i < 2, clubs, rng, 't' + seq + '_' + i)); return out; }
-    nd.slice(0, 3).forEach(function (x) { out.push(target(x.role, x.lv, true, clubs, rng, 't' + seq + '_' + (i++))); out.push(target(x.role, x.lv, false, clubs, rng, 't' + seq + '_' + (i++))); });
+  /* 실제 선수 목록(pool)에서 고른 후보. 능력은 추정 범위로만 보인다 */
+  function real(p, lv, rng) {
+    var c = {}, k0; for (k0 in p) if (k0 !== 's') c[k0] = p[k0];
+    var st = MG.stats(c), keys = KEY_ATTR[p.p], best = keys[0]; keys.forEach(function (k) { if (st[k] > st[best]) best = k; });
+    var err = 1 + Math.floor(rng() * 3), lo = p.o - Math.floor(rng() * (err * 2 + 1));
+    return { p: p, club: p.club, est: [lo, lo + err * 2], ask: round5(value(p) * (1.05 + rng() * .35)), say: (p.o > lv ? '주전감' : '백업') + ' · ' + ATTR_KO[best] + ' 능력이 좋습니다' };
+  }
+  function fromPool(pool, role, lv, up, rng, skip) {
+    var c = pool.filter(function (p) { return p.p === role && !skip[p.id] && (up ? p.o > lv && p.o <= lv + 8 : p.o <= lv && p.o >= lv - 7); });
+    if (!c.length) c = pool.filter(function (p) { return p.p === role && !skip[p.id]; });
+    if (!c.length) return null;
+    var p = pick(c, rng); skip[p.id] = 1; return real(p, lv, rng);
+  }
+  /* 급한 포지션 셋에 두 명씩(주전감 하나 · 백업 하나). role 을 주면 그 포지션만 셋.
+     pool(실제 선수 목록)이 있으면 거기서 고르고, 모자라면 지어낸 선수로 채운다. skip = 이미 나왔거나 데려온 선수 id */
+  function scout(players, clubs, rng, seq, role, pool, skip) {
+    var nd = needs(players), out = [], i = 0; pool = pool || []; skip = skip || {};
+    function one(r, lv, up) { out.push(fromPool(pool, r, lv, up, rng, skip) || target(r, lv, up, clubs, rng, 't' + seq + '_' + i)); i++; }
+    if (role) { var lv = 70; nd.forEach(function (x) { if (x.role === role) lv = x.lv; }); one(role, lv, true); one(role, lv, true); one(role, lv, false); return out; }
+    nd.slice(0, 3).forEach(function (x) { one(x.role, x.lv, true); one(x.role, x.lv, false); });
     return out;
   }
   function sellOffer(p, rng) { return round5(value(p) * (.75 + rng() * .3)); }
