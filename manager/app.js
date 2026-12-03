@@ -23,7 +23,7 @@
   function squad() { return S.squad.map(P); }
   function h(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { S.unsaved = true; } }
-  function load() { try { var r = localStorage.getItem(KEY); var o = r ? JSON.parse(r) : null; if (!o || o.v !== 1 || !D[o.mode]) return null; o.tac = MG.fill(o.tac); if (o.m && !o.m.played) o.m = null, o.scr = o.scr === 'live' || o.scr === 'result' ? 'hub' : o.scr; o.roles = o.roles || []; o.extra = o.extra || []; o.dev = o.dev || {}; o.train = o.train || 'rest'; if (o.mu && o.mu.cash == null) o.mu.cash = 1500; return o; } catch (e) { return null; } }
+  function load() { try { var r = localStorage.getItem(KEY); var o = r ? JSON.parse(r) : null; if (!o || o.v !== 1 || !D[o.mode]) return null; o.tac = MG.fill(o.tac); if (o.m && !o.m.played) o.m = null, o.scr = o.scr === 'live' || o.scr === 'result' ? 'hub' : o.scr; o.roles = o.roles || []; if (!o.pos || o.pos.length !== 11) o.pos = null; o.extra = o.extra || []; o.dev = o.dev || {}; o.train = o.train || 'rest'; if (o.mu && o.mu.cash == null) o.mu.cash = 1500; return o; } catch (e) { return null; } }
   function wipe() { try { localStorage.removeItem(KEY); } catch (e) { S = null; } }
   function pickOne(a) { return a[Math.floor(rng() * a.length)]; }
   function power(o) { return Math.round((o.att + o.def) / 2); }
@@ -60,11 +60,22 @@
     fixXI(true); S.scr = 'hub';
   }
   function fixXI(force) {
-    var slots = MG.FORMS[S.form], ok = !force && S.xi.length === slots.length, seen = {};
+    var slots = MG.FORMS[F()], ok = !force && S.xi.length === slots.length, seen = {};
     if (ok) S.xi.forEach(function (id) { if (!id || seen[id] || S.squad.indexOf(id) < 0 || S.out[id] > 0) ok = false; seen[id] = 1; });
-    if (!ok) S.xi = MG.autoXI(squad(), S.form, S.st, S.out);
+    if (!ok) S.xi = MG.autoXI(squad(), F(), S.st, S.out);
   }
-  function xiObjs() { var slots = MG.FORMS[S.form]; return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: S.st[id] }; }); }
+  /* 끌어서 옮긴 자리(S.pos)가 있으면 그것이 이 저장의 포메이션 '*' */
+  function F() { if (S.pos && S.pos.length === 11) { MG.FORMS['*'] = S.pos; return '*'; } return S.form; }
+  /* 놓은 자리(왼쪽 %, 위 %)가 어떤 포지션인가 */
+  function roleAt(x, y) {
+    var wide = x < 24 || x > 76;
+    if (y >= 62) return wide ? 'FB' : 'CB';
+    if (y >= 46) return wide ? 'FB' : y >= 53 ? 'DM' : 'CM';
+    if (y >= 38) return wide ? 'W' : 'CM';
+    if (y >= 24) return x < 28 || x > 72 ? 'W' : 'AM';
+    return wide ? 'W' : 'ST';
+  }
+  function xiObjs() { var slots = MG.FORMS[F()]; return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: S.st[id] }; }); }
   function attrLine(p) { var a = MG.stats(p); return '<span class="attrs">' + MG.ATTR.map(function (x) { return '<i' + (a[x[0]] >= 82 ? ' class="hi"' : a[x[0]] < 60 ? ' class="lo"' : '') + '>' + x[1] + ' ' + a[x[0]] + '</i>'; }).join('') + '</span>'; }
 
   function nextMatch() {
@@ -85,10 +96,10 @@
   }
 
   /* ───── 경기 ───── */
-  function roleList() { return MG.FORMS[S.form].map(function (sl, i) { return { role: sl[0], k: MG.roleOk(sl[0], S.roles[i]) }; }); }
+  function roleList() { return MG.FORMS[F()].map(function (sl, i) { return { role: sl[0], k: MG.roleOk(sl[0], S.roles[i]) }; }); }
   /* 경기 중 선발 — 뛴 시간만큼 체력이 빠진 값으로 */
   function liveXI() {
-    var m = S.m, slots = MG.FORMS[S.form], c = MG.cost(S.tac);
+    var m = S.m, slots = MG.FORMS[F()], c = MG.cost(S.tac);
     return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: Math.max(20, S.st[id] - c * (m.played[id] || 0) / 90) }; });
   }
   function kick() {
@@ -311,7 +322,7 @@
   }
 
   function pitch(tap) {
-    var slots = MG.FORMS[S.form], s = '<div class="pitch"><span class="circle"></span>';
+    var slots = MG.FORMS[F()], s = '<div class="pitch"><span class="circle"></span>';
     S.xi.forEach(function (id, i) {
       var p = P(id), f = MG.fit(p, slots[i][0]), st = S.st[id];
       s += '<' + (tap ? 'button data-act="slot" data-i="' + i + '"' : 'div') + ' class="pl' + (slots[i][0] === 'GK' ? ' gk' : '') + (f < .9 ? ' off' : '') + ' ' + stCls(st) + '" style="left:' + slots[i][1] + '%;top:' + slots[i][2] + '%"><i>' + slots[i][0] + '</i><u>' + h(p.n) + '</u>' + (S.roles[i] && S.roles[i] !== MG.ROLES[slots[i][0]][0][0] ? '<small>' + MG.roleName(slots[i][0], S.roles[i]) + '</small>' : '') + '</' + (tap ? 'button' : 'div') + '>';
@@ -321,14 +332,14 @@
   function vLineup() {
     fixXI(false);
     var nm = nextMatch(), r = MG.ratings(xiObjs()), s = bar('선발 11명', nm.label + ' · ' + nm.opp.n);
-    s += '<div class="chips forms">' + Object.keys(MG.FORMS).map(function (f) { return '<button class="chip' + (f === S.form ? ' on' : '') + '" data-act="form" data-f="' + f + '">' + f + '</button>'; }).join('') + '</div>';
-    s += pitch(true);
+    s += '<div class="chips forms">' + Object.keys(MG.FORMS).filter(function (f) { return f !== '*'; }).map(function (f) { return '<button class="chip' + (f === S.form ? ' on' : '') + '" data-act="form" data-f="' + f + '">' + f + '</button>'; }).join('') + '</div>';
+    s += pitch(true) + '<p class="draghint">선수를 끌어 자리를 옮깁니다. 다른 선수 위에 놓으면 서로 바뀝니다.' + (S.pos ? ' 포메이션을 누르면 원래 자리로 돌아갑니다.' : '') + '</p>';
     s += '<div class="meter"><span>공격 <b>' + Math.round(r.att) + '</b></span><span>수비 <b>' + Math.round(r.def) + '</b></span><span>체력 <b>' + Math.round(r.stam) + '</b></span><span>상대 <b>' + power(nm.opp) + '</b></span></div>';
     s += '<p class="fine">자리를 누르면 선수와 역할을 바꿉니다. 점선은 제 포지션이 아닌 선수, 주황 · 빨강은 지친 선수입니다.</p>';
     return s + '<footer class="dock two"><button class="btn ghost" data-act="auto">자동 선발</button><button class="btn" data-act="go" data-scr="tactics">전술 고르기</button></footer>';
   }
   function sheet(i) {
-    var role = MG.FORMS[S.form][i][0], cur = S.xi[i], live = S.m && !S.m.done, rk = MG.roleOk(role, S.roles[i]);
+    var role = MG.FORMS[F()][i][0], cur = S.xi[i], live = S.m && !S.m.done, rk = MG.roleOk(role, S.roles[i]);
     var list = squad().filter(function (p) { return !live || p.id === cur || (S.xi.indexOf(p.id) < 0 && S.m.off.indexOf(p.id) < 0); })
       .sort(function (a, b) { return MG.eff(b, role, S.st[b.id], rk) - MG.eff(a, role, S.st[a.id], rk); });
     var s = '<div class="shade" data-act="close"></div><div class="sheet" role="dialog" aria-label="선수 고르기"><h3>' + MG.ROLE_KO[role] + (live ? ' · 교체' : '') + '<button class="x" data-act="close" aria-label="닫기">✕</button></h3>';
@@ -340,7 +351,7 @@
     return s + '</div></div>';
   }
   function subSheet() {
-    var slots = MG.FORMS[S.form], xi = liveXI();
+    var slots = MG.FORMS[F()], xi = liveXI();
     var s = '<div class="shade" data-act="close"></div><div class="sheet" role="dialog" aria-label="교체"><h3>누구를 바꿀까요<button class="x" data-act="close" aria-label="닫기">✕</button></h3><div class="list">';
     xi.forEach(function (x, i) { var st = Math.round(x.st); s += '<button class="prow" data-act="slot" data-i="' + i + '"><span class="pos">' + slots[i][0] + '</span><b>' + h(x.p.n) + '</b><span class="num">' + x.p.o + '</span><span class="st ' + stCls(st) + '">체력 ' + st + '</span><span class="chk"></span></button>'; });
     return s + '</div></div>';
@@ -352,7 +363,7 @@
     s += '<details class="scout"' + (S.scoutOpen ? ' open' : '') + '><summary><b>' + h(nm.opp.n) + ' 분석</b><span>' + MG.WEAK[nm.opp.weak] + '</span></summary>' + oppCard(nm, true) + '</details>';
     s += '<div class="presets"><span>한 번에</span>' + MG.PRESETS.map(function (p, i) { return '<button class="chip" data-act="preset" data-i="' + i + '">' + p[0] + '</button>'; }).join('') + '</div>';
     s += '<div class="tabs" role="tablist">' + MG.TABS.map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === tab) + '" class="tab' + (t[0] === tab ? ' on' : '') + '" data-act="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
-    s += '<div class="bdwrap">' + BD.tactic({ form: S.form, tac: S.tac, opp: nm.opp, tab: tab, roles: roleList() }) + '<p>' + BD.HINT[tab] + '</p></div>';
+    s += '<div class="bdwrap">' + BD.tactic({ form: F(), tac: S.tac, opp: nm.opp, tab: tab, roles: roleList() }) + '<p>' + BD.HINT[tab] + '</p></div>';
     MG.TAC[tab].forEach(function (q) {
       s += '<div class="q"><h3>' + q.q + '</h3><div class="opts n' + q.o.length + '">' + q.o.map(function (o) { return '<button class="opt' + (S.tac[q.k] === o[0] ? ' on' : '') + '" data-act="tac" data-k="' + q.k + '" data-v="' + o[0] + '" aria-pressed="' + (S.tac[q.k] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
     });
@@ -367,7 +378,7 @@
   function vLive() {
     var m = S.m;
     return bar(m.label, T().name + ' · ' + m.opp.n) + '<div class="score"><span id="sf">0</span><i>:</i><span id="sa">0</span><p id="clock"></p></div><p class="stat" id="stat"></p>'
-      + '<div class="bdwrap" id="lb">' + BD.live(S.form) + '</div><div class="ctl" id="ctl"><button class="btn ghost" data-act="pause">멈추고 지시하기</button></div><div id="after"></div>'
+      + '<div class="bdwrap" id="lb">' + BD.live(F()) + '</div><div class="ctl" id="ctl"><button class="btn ghost" data-act="pause">멈추고 지시하기</button></div><div id="after"></div>'
       + '<ul class="tl" id="tl">' + m.ev.slice().reverse().map(evLi).join('') + '</ul>';
   }
   function paintLive(hit) {
@@ -473,7 +484,7 @@
     else if (a === 'toggle') { i = S.squad.indexOf(id); if (i >= 0) S.squad.splice(i, 1); else if (S.squad.length < T().pick) S.squad.push(id); save(); var y = window.scrollY; render(); window.scrollTo(0, y); }
     else if (a === 'confirm') { begin(); save(); render(); }
     else if (a === 'go') { S.scr = b.getAttribute('data-scr'); save(); render(); }
-    else if (a === 'form') { S.form = b.getAttribute('data-f'); S.roles = []; fixXI(true); save(); render(); }
+    else if (a === 'form') { S.form = b.getAttribute('data-f'); S.pos = null; S.roles = []; fixXI(true); save(); render(); }
     else if (a === 'auto') { fixXI(true); save(); render(); }
     else if (a === 'slot') { closeSheet(); app.insertAdjacentHTML('beforeend', sheet(+b.getAttribute('data-i'))); }
     else if (a === 'role') { i = +b.getAttribute('data-i'); S.roles[i] = b.getAttribute('data-v'); if (S.m && !S.m.done) S.m.dirty = true; save(); closeSheet(); if (S.scr !== 'live') render(); app.insertAdjacentHTML('beforeend', sheet(i)); }
@@ -508,6 +519,32 @@
       fixXI(false); save(); closeSheet(); render(); toast(sp.n + ' 판매 · ' + MK.money(pay));
     }
   });
+  /* 선발 화면: 선수를 끌어 자리를 옮긴다. 다른 선수 위에 놓으면 둘이 바뀐다. 골키퍼 자리는 그대로 */
+  var dg = null, dgAt = 0;
+  app.addEventListener('pointerdown', function (e) {
+    if (!S || S.scr !== 'lineup' || !e.target.closest) return;
+    var b = e.target.closest('.pitch .pl[data-act="slot"]'); if (!b) return;
+    dg = { b: b, i: +b.getAttribute('data-i'), x: e.clientX, y: e.clientY, on: false, id: e.pointerId };
+  });
+  app.addEventListener('pointermove', function (e) {
+    if (!dg || e.pointerId !== dg.id) return;
+    if (!dg.on) { if (Math.abs(e.clientX - dg.x) + Math.abs(e.clientY - dg.y) < 10) return; dg.on = true; dg.b.classList.add('drag'); try { dg.b.setPointerCapture(dg.id); } catch (er) { dg.cap = 0; } }
+    var r = dg.b.parentNode.getBoundingClientRect(), gk = dg.i === 0;
+    dg.px = Math.max(7, Math.min(93, (e.clientX - r.left) / r.width * 100)); dg.py = gk ? 91 : Math.max(7, Math.min(83, (e.clientY - r.top) / r.height * 100));
+    dg.b.style.left = dg.px + '%'; dg.b.style.top = dg.py + '%'; e.preventDefault();
+  });
+  function drop(e) {
+    if (!dg || e.pointerId !== dg.id) return; var d = dg; dg = null; if (!d.on) return;
+    dgAt = Date.now();
+    var slots = MG.FORMS[F()].map(function (x) { return x.slice(); }), hit = -1, best = 9, t;
+    slots.forEach(function (sl, j) { if (j === d.i) return; var q = Math.hypot(sl[1] - d.px, (sl[2] - d.py) * 1.2); if (q < best) { best = q; hit = j; } });
+    if (e.type === 'pointercancel' || d.px == null) { render(); return; }
+    if (hit >= 0) { t = S.xi[hit]; S.xi[hit] = S.xi[d.i]; S.xi[d.i] = t; }
+    else if (d.i > 0) { var role = roleAt(d.px, d.py); if (role !== slots[d.i][0]) S.roles[d.i] = null; slots[d.i] = [role, Math.round(d.px), Math.round(d.py)]; S.pos = slots; }
+    save(); render();
+  }
+  app.addEventListener('pointerup', drop); app.addEventListener('pointercancel', drop);
+  app.addEventListener('click', function (e) { if (Date.now() - dgAt < 120) { e.stopPropagation(); e.preventDefault(); } }, true);
   app.addEventListener('toggle', function (e) { if (S && e.target.classList && e.target.classList.contains('scout')) S.scoutOpen = e.target.open; }, true);
   app.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('role') === 'button' && e.target.closest('svg')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
   function closeSheet() { var q = app.querySelectorAll('.shade,.sheet'); for (var i = 0; i < q.length; i++) q[i].remove(); }
