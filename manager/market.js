@@ -1,6 +1,6 @@
 /* 내가 감독이라면 — 이적 시장(화면 없음 · 셈만).
    스카우트가 약한 포지션을 찾아 후보를 추천한다. 후보는 data.js 의 pool(다른 구단 선수)에서 고르고, 모자라면 지어낸 선수로 채운다.
-   돈은 «억» 단위. */
+   돈은 «억» 단위. 선수에 v(풋몹 이적 가치 · 억)가 있으면 그 값이 몸값이다. */
 (function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(require('./engine.js')); else root.MGMarket = f(root.MG); })(this, function (MG) {
   var FIRST = ['루카', '마테오', '다니', '요나스', '페드로', '엔조', '카이', '노아', '리암', '티아고', '세쿠', '이브라', '율리안', '마르코', '안드레', '빅토르', '오스카', '레온', '주앙', '사무'];
   var LAST = ['실바', '모레노', '바르가', '한센', '코바치', '디알로', '페레이라', '뮐러', '로시', '산토스', '베르그', '나바로', '카마라', '요르겐', '두아르테', '라인', '오르테가', '음벰바', '페트로프', '클라인'];
@@ -10,7 +10,7 @@
 
   function age(p) { if (p.g) return p.g; var h = 0, i; for (i = 0; i < p.id.length; i++) h = (h * 33 + p.id.charCodeAt(i)) % 9973; return 19 + h % 15; }
   function round5(v) { return Math.max(5, Math.round(v / 5) * 5); }
-  function value(p) { var a = age(p), f = a <= 22 ? 1.25 : a <= 26 ? 1.1 : a <= 29 ? 1 : a <= 31 ? .75 : .5; return round5(8 * Math.exp((p.o - 60) / 6.2) * f); }
+  function value(p) { if (p.v) return round5(p.v * (p.o0 ? Math.exp((p.o - p.o0) / 6.2) : 1)); var a = age(p), f = a <= 22 ? 1.25 : a <= 26 ? 1.1 : a <= 29 ? 1 : a <= 31 ? .75 : .5; return round5(8 * Math.exp((p.o - 60) / 6.2) * f); }
   function money(n) { return n.toLocaleString('ko-KR') + '억'; }
 
   /* 포지션마다: 몇 명인가 · 주전 수준 · 보강이 얼마나 급한가 */
@@ -43,8 +43,9 @@
     return { p: p, club: p.club, est: [lo, lo + err * 2], ask: round5(value(p) * (1.05 + rng() * .35)), say: (p.o > lv ? '주전감' : '백업') + ' · ' + ATTR_KO[best] + ' 능력이 좋습니다' };
   }
   function fromPool(pool, role, lv, up, rng, skip) {
-    var c = pool.filter(function (p) { return p.p === role && !skip[p.id] && (up ? p.o > lv && p.o <= lv + 8 : p.o <= lv && p.o >= lv - 7); });
-    if (!c.length) c = pool.filter(function (p) { return p.p === role && !skip[p.id]; });
+    function is(p) { return (p.p === role || (role === 'CM' && p.a === 'CM')) && !skip[p.id]; }   /* 중앙 미드필더는 둘째 포지션이 CM 인 선수도 */
+    var c = pool.filter(function (p) { return is(p) && (up ? p.o > lv && p.o <= lv + 8 : p.o <= lv && p.o >= lv - 7); });
+    if (!c.length) c = pool.filter(is);
     if (!c.length) return null;
     var p = pick(c, rng); skip[p.id] = 1; return real(p, lv, rng);
   }

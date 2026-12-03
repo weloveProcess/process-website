@@ -18,7 +18,7 @@
     var c = PC[id]; if (c && c.__s === S) return c;
     var b = base(id); if (!b) return null;
     c = {}; for (var k in b) if (k !== 's') c[k] = b[k];
-    c.o = b.o + (S.dev[id] || 0); Object.defineProperty(c, '__s', { value: S, enumerable: false }); PC[id] = c; return c;
+    c.o = b.o + (S.dev[id] || 0); if (b.v) c.o0 = b.o; Object.defineProperty(c, '__s', { value: S, enumerable: false }); PC[id] = c; return c;
   }
   function squad() { return S.squad.map(P); }
   function h(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -40,6 +40,7 @@
       S.scr = 'pick';
     } else {
       S.squad = t.squad.map(function (p) { return p.id; });
+      if (t.out) Object.keys(t.out).forEach(function (id) { S.out[id] = t.out[id]; });   /* 시즌 시작 때의 실제 부상자 */
       begin();
     }
     save(); render();
