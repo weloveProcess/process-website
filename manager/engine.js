@@ -171,7 +171,7 @@
      home: true 홈 · false 원정 · null 중립 */
   function plan(r, opp, tac, home, roles) {
     var t = fill(tac);
-    var lf = BASE * .9 * Math.exp((r.att - opp.def) / DIV), la = BASE * 1.13 * Math.exp((opp.att - r.def) / DIV);
+    var lf = BASE * .87 * Math.exp((r.att - opp.def) / DIV), la = BASE * 1.16 * Math.exp((opp.att - r.def) / DIV);
     var sf = BASE_S * (1 + (r.air - 76) / 70), sa = BASE_S * (1 + (opp.att - 76) / 70);
     var ph = { att: { v: 0, say: [] }, def: { v: 0, say: [] }, tr: { v: 0, say: [] }, sp: { v: 0, say: [] } };
     var goalO = [], concO = [], goalS = [], concS = [];
