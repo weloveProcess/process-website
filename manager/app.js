@@ -36,6 +36,7 @@
       var gk = t.squad.filter(function (p) { return p.p === 'GK'; }).slice(0, 3);
       var rest = t.squad.filter(function (p) { return p.p !== 'GK'; }).sort(function (a, b) { return b.o - a.o; }).slice(0, t.pick - gk.length);
       S.squad = gk.concat(rest).map(function (p) { return p.id; });
+      if (t.call && t.call.length === t.pick) S.squad = t.call.slice();   /* 가장 최근 실제 소집 명단 */
       S.scr = 'pick';
     } else {
       S.squad = t.squad.map(function (p) { return p.id; });
@@ -49,6 +50,7 @@
     if (S.mode === 'kr') {
       var pot = function (n) { var a = []; t.opps.forEach(function (o, i) { if (o.pot === n) a.push(i); }); return a; };
       var g = [pickOne(pot(2)), pickOne(pot(3)), pickOne(pot(4))];
+      if (t.group) { var real = t.group.map(function (n) { for (var j = 0; j < t.opps.length; j++) if (t.opps[j].n === n) return j; return -1; }); if (real.indexOf(-1) < 0) g = real; }   /* 실제 조 편성 */
       S.kr = { g: g, t: [0, 1, 2, 3].map(MG.row), md: 0, stage: 'group', faced: g.slice(), ko: -1 };
     } else {
       var rows = []; for (i = 0; i < 20; i++) rows.push(MG.row(i));
@@ -202,7 +204,7 @@
   }
 
   function vPick() {
-    var t = T(), n = S.squad.length, gk = 0, s = bar('소집 명단', t.pick + '명을 뽑습니다');
+    var t = T(), n = S.squad.length, gk = 0, s = bar('소집 명단', t.pick + '명을 뽑습니다 · 처음 값은 최근 실제 소집');
     S.squad.forEach(function (id) { if (P(id).p === 'GK') gk++; });
     s += '<div class="list">';
     LINES.forEach(function (L) {
