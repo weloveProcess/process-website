@@ -190,6 +190,17 @@ button.chip.on{background:var(--paper);color:var(--ink)}
 @keyframes fl{from{r:1px;opacity:1}to{r:9px;opacity:.9}}
 .s-live .score{padding:6px 0 0;font-size:56px}
 .s-live .score i{font-size:32px}
+.bd .mv{transition:transform 1s ease-in-out}
+@media (prefers-reduced-motion:reduce){.bd .mv{transition:none}}
+.stat{text-align:center;font-size:12.5px;color:var(--paper-dim);font-variant-numeric:tabular-nums}
+.ctl{display:flex;justify-content:center}
+.ctl .btn{min-height:44px;padding:8px 22px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pair .btn{margin:0}
+.roles{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.roles span{font-size:12px;color:var(--muted)}
+.roles .chip{font-family:var(--kr);font-weight:700}
+.pl small{font-size:9.5px;font-weight:700;color:#fff;background:rgba(10,44,69,.85);border-radius:5px;padding:0 5px;white-space:nowrap}
 .opt.on{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:700}
 
 .score{text-align:center;font-family:var(--display);font-weight:900;font-size:72px;line-height:1;padding:18px 0 6px}
@@ -222,10 +233,10 @@ button.chip.on{background:var(--paper);color:var(--ink)}
 </head>
 <body>
 <main id="app" class="app"><noscript>이 게임은 자바스크립트가 필요합니다.</noscript></main>
-<script src="data.js?v=3"></script>
-<script src="engine.js?v=3"></script>
-<script src="board.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="data.js?v=4"></script>
+<script src="engine.js?v=4"></script>
+<script src="board.js?v=4"></script>
+<script src="app.js?v=4"></script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(){});});}
 </script>

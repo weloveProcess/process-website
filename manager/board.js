@@ -46,7 +46,7 @@
   }
 
   /* ───── 공격: 구역을 눌러 공격 방향을 고른다 ───── */
-  function att(form, t, o) {
+  function att(form, t, o, roles) {
     var dl = { H: 30, M: 22, L: 15 }[o.b], s = '';
     var us = ours(form, 22, 62, function (p) {
       if (p.role === 'W') p.x = t.lane === 'wide' ? (p.x < 50 ? 7 : 93) : t.lane === 'half' ? (p.x < 50 ? 28 : 72) : (p.x < 50 ? 37 : 63);
@@ -71,6 +71,14 @@
     if (t.fin === 'cross') s += arr(91, 20, 57, 9, 'w') + lab(78, 11, '크로스');
     else if (t.fin === 'through') s += arr(46, dl + 19, 56, Math.max(dl - 6, 7), 'w', true) + lab(34, dl + 19, '침투 패스');
     else s += arr(50, dl + 21, 50, 5, 'w') + lab(64, dl + 15, '중거리 슛');
+    (roles || []).forEach(function (r, i) {
+      var p = us[i], k = r.role + ':' + r.k, c = p.x < 50 ? 1 : -1;
+      if (k === 'FB:over') s += arr(p.x, p.y - 3, p.x, p.y - 13, 'w');
+      else if (k === 'FB:inv') s += arr(p.x + c * 3, p.y - 2, p.x + c * 15, p.y - 9, 'w');
+      else if (k === 'W:in') s += arr(p.x + c * 3, p.y - 2, p.x + c * 13, p.y - 8, 'w');
+      else if (k === 'ST:drop') s += arr(p.x, p.y + 3, p.x, p.y + 10, 'w');
+      else if (k === 'ST:run' || k === 'AM:shadow') s += arr(p.x, p.y - 3, p.x, p.y - 9, 'w');
+    });
     return svg(s + drawUs(us), '0 0 100 84');
   }
 
@@ -134,12 +142,12 @@
     return svg(s + '<circle cx="' + X(99) + '" cy="' + Y(.5) + '" r="1.6" class="ball"/>', '22 0 78 38');
   }
 
-  function tactic(o) { return { att: att, def: def, tr: tr, sp: sp }[o.tab](o.form, MG.fill(o.tac), o.opp); }
+  function tactic(o) { return { att: att, def: def, tr: tr, sp: sp }[o.tab](o.form, MG.fill(o.tac), o.opp, o.roles); }
   var HINT = { att: '구역을 누르면 공격 방향이 바뀝니다', def: '선을 누르면 압박 높이와 수비 라인이 옮겨집니다', tr: '흰 고리가 공격할 때 뒤에 남는 선수입니다', sp: '구역을 누르면 코너킥 목표가 바뀝니다' };
 
   /* ───── 경기: 공 길 재생 ───── */
   function live(form) {
-    return svg(drawOp(16, 30, 43, 4) + drawUs(ours(form, 50, 85)) + '<circle id="mgball" r="1.9" class="ball" cx="50" cy="62"/><circle id="mgflash" r="0" class="flash" cx="50" cy="4"/>', '0 0 100 124', 'live');
+    return svg('<g id="mgop" class="mv">' + drawOp(16, 30, 43, 4) + '</g><g id="mgus" class="mv">' + drawUs(ours(form, 50, 85)) + '</g><g id="mgbg" class="mv"><circle id="mgball" r="1.9" class="ball" cx="50" cy="62"/></g><circle id="mgflash" r="0" class="flash" cx="50" cy="4"/>', '0 0 100 124', 'live');
   }
   var PATH = {
     cross: [[84, 46], [91, 17], [55, 9], [50, 0]], through: [[45, 48], [52, 31], [57, 12], [50, 0]], shot: [[42, 46], [50, 29], [50, 0]],
@@ -149,6 +157,7 @@
   function play(host, e, quiet) {
     var ball = host && host.querySelector('#mgball'), fl = host && host.querySelector('#mgflash'), pts = (PATH[e.k] || PATH.shot).map(function (p) { return [X(p[0]), Y(e.us ? p[1] : 100 - p[1])]; });
     if (!ball) return;
+    ball.parentNode.style.transition = 'none'; ball.parentNode.style.transform = 'none';
     var end = pts[pts.length - 1];
     function done() {
       ball.setAttribute('cx', end[0]); ball.setAttribute('cy', end[1]);
@@ -167,5 +176,15 @@
     requestAnimationFrame(step);
   }
 
-  return { tactic: tactic, live: live, play: play, HINT: HINT };
+  /* 경기 흐름: v 가 클수록(−1~1) 우리가 밀고 올라간다 */
+  function drift(host, v, rng) {
+    var us = host && host.querySelector('#mgus'), op = host && host.querySelector('#mgop'), bg = host && host.querySelector('#mgbg'), ball = host && host.querySelector('#mgball');
+    if (!us) return;
+    var y = Math.max(-1, Math.min(1, v + (rng() - .5) * 1.5));
+    us.style.transform = 'translateY(' + (-y * 13 - 4).toFixed(1) + 'px)'; op.style.transform = 'translateY(' + (-y * 9 + 2).toFixed(1) + 'px)';
+    ball.setAttribute('cx', 50); ball.setAttribute('cy', 62);
+    bg.style.transition = ''; bg.style.transform = 'translate(' + ((rng() - .5) * 60).toFixed(1) + 'px,' + (-y * 34 + (rng() - .5) * 14).toFixed(1) + 'px)';
+  }
+
+  return { tactic: tactic, live: live, play: play, drift: drift, HINT: HINT };
 });

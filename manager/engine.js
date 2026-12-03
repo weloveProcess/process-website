@@ -114,12 +114,25 @@
   ];
   function fill(t) { var o = {}, k; for (k in DEFAULT) o[k] = t && t[k] != null && valid(k, t[k]) ? t[k] : DEFAULT[k]; return o; }
   function valid(k, v) { var ok = false; TABS.forEach(function (tb) { TAC[tb[0]].forEach(function (q) { if (q.k === k) q.o.forEach(function (o) { if (o[0] === v) ok = true; }); }); }); return ok; }
+  /* 자리마다 고르는 역할 — 첫째가 기본 */
+  var ROLES = {
+    GK: [['std', '기본'], ['sweep', '스위퍼 키퍼']],
+    CB: [['std', '기본'], ['ball', '빌드업형']],
+    FB: [['def', '수비형'], ['over', '오버래핑'], ['inv', '인버티드']],
+    DM: [['anchor', '앵커'], ['reg', '딥 플레이메이커']],
+    CM: [['b2b', '박스 투 박스'], ['play', '플레이메이커'], ['hold', '수비 가담']],
+    AM: [['play', '플레이메이커'], ['shadow', '섀도 스트라이커']],
+    W: [['wide', '측면 돌파'], ['in', '안으로 파고들기']],
+    ST: [['run', '침투'], ['target', '타깃'], ['drop', '내려오는']]
+  };
+  function roleName(role, k) { var n = ''; ROLES[role].forEach(function (o) { if (o[0] === k) n = o[1]; }); return n || ROLES[role][0][1]; }
+  function roleOk(role, k) { return ROLES[role].some(function (o) { return o[0] === k; }) ? k : ROLES[role][0][0]; }
   var BASE = .98, BASE_S = .27, DIV = 15;
   function cost(t) { return 20 + (t.press === 'high' ? 8 : t.press === 'mid' ? 4 : 0) + (t.lose === 'cp' ? 3 : 0); }
 
   /* 기대 득점 · 실점(열린 플레이 lf · la, 세트피스 sf · sa)과 국면마다의 «왜».
      home: true 홈 · false 원정 · null 중립 */
-  function plan(r, opp, tac, home) {
+  function plan(r, opp, tac, home, roles) {
     var t = fill(tac);
     var lf = BASE * .95 * Math.exp((r.att - opp.def) / DIV), la = BASE * 1.07 * Math.exp((opp.att - r.def) / DIV);
     var sf = BASE_S * (1 + (r.air - 76) / 70), sa = BASE_S * (1 + (opp.att - 76) / 70);
@@ -167,6 +180,31 @@
     } else {
       if (b === 'L') F('att', 1.1, '내려앉은 수비 앞에서 중거리 슛이 통했습니다', '{s}의 중거리 슛이 꽂힙니다'); else F('att', .96);
     }
+
+    /* ── 선수 역할 ── roles = [{role, k}] */
+    var n = {}; (roles || []).forEach(function (x) { var key = x.role + ':' + roleOk(x.role, x.k); n[key] = (n[key] || 0) + 1; });
+    function N(k) { return n[k] || 0; }
+    var inside = t.lane !== 'wide', i;
+    for (i = 0; i < N('FB:over'); i++) { F('att', t.lane === 'wide' ? 1.05 : 1.02, i ? null : (t.lane === 'wide' ? '오버래핑 풀백이 측면 숫자를 늘렸습니다' : null)); A('tr', 1.04); }
+    if (N('FB:over') >= 2 && t.rest === '2') A('tr', 1.1, '양쪽 풀백이 모두 올라가 뒤가 비었습니다', '풀백 뒤 공간으로 실점');
+    for (i = 0; i < N('FB:inv'); i++) { if (inside) F('att', 1.04, i ? null : '인버티드 풀백이 가운데 숫자를 늘렸습니다'); A('tr', .97); }
+    for (i = 0; i < N('FB:def'); i++) { F('att', .985); A('def', .97); }
+    if (N('W:in')) {
+      if (inside) F('att', 1 + .04 * N('W:in'), '윙어가 안으로 들어와 슛 기회를 만들었습니다', '안으로 파고든 {s} 득점');
+      else if (N('FB:over')) F('att', 1.05, '윙어가 비운 측면을 풀백이 채웠습니다');
+      else F('att', .95, '윙어가 안으로 들어가 측면에 사람이 없었습니다');
+    }
+    if (N('W:wide') && t.lane === 'wide' && t.fin === 'cross') F('att', 1 + .03 * N('W:wide'));
+    if (N('ST:target')) F('att', t.fin === 'cross' || t.build === 'long' ? 1.07 : .97, t.fin === 'cross' || t.build === 'long' ? '타깃 스트라이커가 공중볼을 따냈습니다' : '타깃 스트라이커에게 갈 공이 없었습니다', '타깃 {s}, 머리로 득점');
+    if (N('ST:run')) { if (t.fin === 'through' || t.win === 'counter') F('att', b === 'L' ? 1.0 : 1.07, b === 'L' ? null : '침투하는 스트라이커가 뒤 공간을 노렸습니다', '{s}, 뒤로 빠져 들어가 득점'); }
+    if (N('ST:drop')) { var link = N('W:in') || N('AM:shadow'); F('att', link && inside ? 1.08 : .97, link && inside ? '내려온 스트라이커가 만든 공간으로 동료가 들어갔습니다' : '스트라이커가 내려와 골문 앞에 사람이 없었습니다', '빈 공간으로 뛰어든 {s} 득점'); }
+    if (N('AM:shadow') && t.fin === 'through') F('att', 1.03);
+    var makers = N('CM:play') + N('DM:reg') + N('AM:play') + N('CB:ball');
+    if (makers && t.build === 'short') F('att', 1 + Math.min(makers, 3) * .025, makers >= 2 ? '플레이메이커들이 빌드업을 이끌었습니다' : null);
+    if (N('CB:ball') && pr === 'H' && t.build === 'short') A('att', 1 + .04 * N('CB:ball'), '빌드업형 센터백이 압박에 걸렸습니다', '센터백의 패스가 끊겨 실점');
+    for (i = 0; i < N('CM:hold') + N('DM:anchor'); i++) { F('att', .985); A('def', .97); }
+    if (N('DM:anchor') && s === 'fastCounter') A('tr', .95, '앵커가 역습 길목을 지켰습니다');
+    if (N('GK:sweep')) A('def', t.line === 'high' ? .95 : 1.02, t.line === 'high' ? '스위퍼 키퍼가 라인 뒤를 지웠습니다' : null);
 
     /* ── 수비 ── */
     if (t.press === 'high') {
@@ -233,8 +271,10 @@
     else if (t.fk === 'cross') { SF(1 + (r.air - 76) / 90); if (w === 'weakAir') SF(1.15, '프리킥 크로스가 공중볼 약점을 찔렀습니다', '프리킥을 {s} 머리로'); }
     else if (spw === 'short') SF(1.3, '약속된 세트피스에 상대가 속았습니다', '약속 플레이, {s} 마무리'); else SF(1.03);
 
+    var poss = 50 + (r.mid - (opp.att + opp.def) / 2) * .8 + (t.build === 'short' ? 4 : t.build === 'long' ? -4 : 0) + (t.press === 'high' ? 3 : t.press === 'low' ? -5 : 0) + (t.win === 'keep' ? 3 : 0) + (s === 'possession' ? -5 : 0);
+    poss = Math.round(Math.max(30, Math.min(70, poss)));
     var score = ph.att.v + ph.def.v + ph.tr.v + ph.sp.v;
-    return { t: t, at: at, lf: lf, la: la, sf: sf, sa: sa, ph: ph, score: score, goalO: goalO, concO: concO, goalS: goalS, concS: concS };
+    return { t: t, at: at, poss: poss, lf: lf, la: la, sf: sf, sa: sa, ph: ph, score: score, goalO: goalO, concO: concO, goalS: goalS, concS: concS };
   }
 
   function poisson(l, rng) { var L = Math.exp(-l), k = 0, p = 1; do { k++; p *= rng(); } while (p > L); return k - 1; }
@@ -252,17 +292,15 @@
     return xi[xi.length - 1].p;
   }
 
-  /* half 1 · 2. mood: 'same' · 'attack' · 'hold'(후반만). tired: 후반 체력 저하 */
-  function playHalf(pl, xi, half, mood, tired, rng) {
-    var lf = pl.lf / 2, la = pl.la / 2, sf = pl.sf / 2, sa = pl.sa / 2, ev = [], base = half === 1 ? 1 : 46;
-    if (half === 2) {
-      if (mood === 'attack') { lf *= 1.28; la *= 1.22; } else if (mood === 'hold') { lf *= .72; la *= .76; }
-      if (tired) la *= 1.18;
-    }
+  /* from 분부터 len 분 동안. mood: 'same' · 'attack' · 'hold'. tired: 체력 저하 */
+  function playSeg(pl, xi, from, len, mood, tired, rng) {
+    var k = len / 90, lf = pl.lf * k, la = pl.la * k, sf = pl.sf * k, sa = pl.sa * k, ev = [];
+    if (mood === 'attack') { lf *= 1.28; la *= 1.22; } else if (mood === 'hold') { lf *= .72; la *= .76; }
+    if (tired) la *= 1.18;
     function add(n, us, sp, own, any) {
       for (var i = 0; i < n; i++) {
-        var tx = own.length && rng() < .65 ? pick(own, rng) : pick(any, rng), e = { m: base + Math.floor(rng() * 45), us: us, sp: sp };
-        if (!us && !sp && half === 2 && tired && rng() < .5) tx = '체력이 떨어진 뒤 공간을 내주며 실점';
+        var tx = own.length && rng() < .65 ? pick(own, rng) : pick(any, rng), e = { m: from + 1 + Math.floor(rng() * len), us: us, sp: sp };
+        if (!us && !sp && tired && rng() < .5) tx = '체력이 떨어진 뒤 공간을 내주며 실점';
         if (us) { var p = scorer(xi, sp ? SCORE_SP : SCORE_W, rng); e.who = p.id; tx = tx.replace('{s}', p.n); }
         /* 작전판에서 재생할 공 길 */
         if (us) e.k = sp ? (/프리킥|약속/.test(tx) ? 'fk' : 'ck:' + pl.t.ck) : /압박|끊어/.test(tx) ? 'press' : /역습|되찾|긴 패스/.test(tx) ? 'counter' : /중거리/.test(tx) ? 'shot' : pl.t.fin === 'cross' && pl.t.lane === 'center' ? 'shot' : pl.t.fin;
@@ -274,8 +312,9 @@
     add(gO, true, false, pl.goalO, GOAL_ANY); add(gS, true, true, pl.goalS, GOAL_SP);
     add(cO, false, false, pl.concO, CONC_ANY); add(cS, false, true, pl.concS, CONC_SP);
     ev.sort(function (a, b) { return a.m - b.m; });
-    return { gf: gO + gS, ga: cO + cS, ev: ev };
+    return { gf: gO + gS, ga: cO + cS, ev: ev, sh: gO + gS + poisson((lf + sf) * 4.5, rng), shA: cO + cS + poisson((la + sa) * 4.5, rng), xg: lf + sf, xgA: la + sa };
   }
+  function playHalf(pl, xi, half, mood, tired, rng) { return playSeg(pl, xi, half === 1 ? 0 : 45, 45, half === 1 ? 'same' : mood, half === 2 && tired, rng); }
 
   function shootout(r, opp, rng) {
     var p = .5 + (r.gk - 76) / 120 + (r.att - opp.att) / 300, us = 0, them = 0, n = 0;
@@ -321,7 +360,7 @@
 
   return {
     LINE: LINE, ROLE_KO: ROLE_KO, FORMS: FORMS, WEAK: WEAK, STRONG: STRONG, SCOUT: SCOUT, TABS: TABS, TAC: TAC, DEFAULT: DEFAULT, PRESETS: PRESETS,
-    fill: fill, cost: cost, grade: grade,
+    fill: fill, cost: cost, grade: grade, ROLES: ROLES, roleName: roleName, roleOk: roleOk, playSeg: playSeg,
     fit: fit, eff: eff, autoXI: autoXI, ratings: ratings, plan: plan, playHalf: playHalf, shootout: shootout,
     simOther: simOther, rating: rating, row: row, addResult: addResult, sorted: sorted, fixtures: fixtures, poisson: poisson
   };
