@@ -1,4 +1,4 @@
-const CACHE_NAME = 'process-v2';
+const CACHE_NAME = 'process-v3';
 const ASSETS = [
   './',
   'index.html',
@@ -27,6 +27,16 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // 게임(manager/)은 자주 고친다 — 새 파일 먼저, 끊겼을 때만 저장본
+  if (new URL(e.request.url).pathname.indexOf('/manager/') >= 0) {
+    e.respondWith(
+      fetch(e.request).then((res) => {
+        if (res && res.status === 200) { const clone = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(e.request, clone)); }
+        return res;
+      }).catch(() => caches.match(e.request))
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then((cached) => {
       if (cached) return cached;
