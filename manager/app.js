@@ -23,14 +23,14 @@
   function squad() { return S.squad.map(P); }
   function h(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { S.unsaved = true; } }
-  function load() { try { var r = localStorage.getItem(KEY); var o = r ? JSON.parse(r) : null; if (!o || o.v !== 1 || !D[o.mode]) return null; o.tac = MG.fill(o.tac); if (o.m && !o.m.played) o.m = null, o.scr = o.scr === 'live' || o.scr === 'result' ? 'hub' : o.scr; o.roles = o.roles || []; if (!o.pos || o.pos.length !== 11) o.pos = null; o.extra = o.extra || []; o.dev = o.dev || {}; o.train = o.train || 'rest'; if (o.mu && o.mu.cash == null) o.mu.cash = 1500; return o; } catch (e) { return null; } }
+  function load() { try { var r = localStorage.getItem(KEY); var o = r ? JSON.parse(r) : null; if (!o || o.v !== 1 || !D[o.mode]) return null; o.tac = MG.fill(o.tac); if (o.m && !o.m.played) o.m = null, o.scr = o.scr === 'live' || o.scr === 'result' ? 'hub' : o.scr; o.roles = o.roles || []; o.why = o.why || {}; if (!o.pos || o.pos.length !== 11) o.pos = null; o.extra = o.extra || []; o.dev = o.dev || {}; o.train = o.train || 'rest'; if (o.mu && o.mu.cash == null) o.mu.cash = 1500; return o; } catch (e) { return null; } }
   function wipe() { try { localStorage.removeItem(KEY); } catch (e) { S = null; } }
   function pickOne(a) { return a[Math.floor(rng() * a.length)]; }
   function power(o) { return Math.round((o.att + o.def) / 2); }
 
   /* ───── 새 게임 ───── */
   function newGame(mode) {
-    S = { v: 1, mode: mode, squad: [], st: {}, out: {}, form: '4-2-3-1', xi: [], tac: MG.fill({}), roles: [], extra: [], dev: {}, train: 'rest', seq: 0, tab: 'att', log: [], scr: 'hub', m: null, end: null };
+    S = { v: 1, mode: mode, squad: [], st: {}, out: {}, why: {}, form: '4-2-3-1', xi: [], tac: MG.fill({}), roles: [], extra: [], dev: {}, train: 'rest', seq: 0, tab: 'att', log: [], scr: 'hub', m: null, end: null };
     var t = T();
     if (t.pick) {
       var gk = t.squad.filter(function (p) { return p.p === 'GK'; }).slice(0, 3);
@@ -40,7 +40,7 @@
       S.scr = 'pick';
     } else {
       S.squad = t.squad.map(function (p) { return p.id; });
-      if (t.out) Object.keys(t.out).forEach(function (id) { S.out[id] = t.out[id]; });   /* 시즌 시작 때의 실제 부상자 */
+      if (t.out) Object.keys(t.out).forEach(function (id) { S.out[id] = t.out[id]; if (t.why && t.why[id]) S.why[id] = t.why[id]; });   /* 시즌 시작 때의 실제 부상자 */
       begin();
     }
     save(); render();
@@ -87,7 +87,10 @@
     }
     var m = null; S.mu.fx[S.mu.rd].forEach(function (x) { if (x[0] === 0 || x[1] === 0) m = x; });
     var home = m[0] === 0, ti = home ? m[1] : m[0];
-    return { opp: t.opps[ti - 1], home: home, label: (S.mu.rd + 1) + '라운드 · ' + (home ? '홈' : '원정'), ko: false, ti: ti };
+    /* 상대의 실제 부상 결장자: 그 라운드까지 못 돌아온 선수만큼 전력이 깎인다 */
+    var o0 = t.opps[ti - 1], o1 = o0, miss = (o0.inj || []).filter(function (x) { return x.g > S.mu.rd; });
+    if (miss.length) { o1 = {}; for (var kk in o0) o1[kk] = o0[kk]; var da = 0, df = 0; miss.forEach(function (x) { da += x.a; df += x.f; }); o1.att = Math.round(o0.att - Math.min(3.5, da)); o1.def = Math.round(o0.def - Math.min(3.5, df)); o1.miss = miss; }
+    return { opp: o1, home: home, label: (S.mu.rd + 1) + '라운드 · ' + (home ? '홈' : '원정'), ko: false, ti: ti };
   }
   function drawKo(stage) {
     var t = T(), pots = { r16: [3, 2], qf: [2], sf: [1], f: [1] }[stage], a = [], b = [];
@@ -150,18 +153,30 @@
     if (m.dirty) { m.dirty = false; var left = 15 - m.min % 15; if (m.min % 15) { m.q = []; seg(left); } }
     save(); var el = document.getElementById('after'); if (el) el.innerHTML = ''; paintLive(false);
   }
+  /* 부상 하나: [부위, 결장 경기 수]. 가벼운 것이 대부분이고 큰 부상은 드물다 */
+  function hurt(light) {
+    var x = rng(), pick = function (a) { return a[Math.floor(rng() * a.length)]; }, n = function (lo, hi) { return lo + Math.floor(rng() * (hi - lo + 1)); };
+    if (x < .5 || (light && x < .75)) return [pick(['타박', '근육', '발목']), n(1, 2)];
+    if (x < .82 || light) return [pick(['햄스트링', '발목', '사타구니', '종아리']), n(3, 6)];
+    if (x < .96) return [pick(['햄스트링', '무릎', '허벅지', '발']), n(7, 14)];
+    return [pick(['십자인대', '아킬레스건']), n(22, 34)];
+  }
   function finalize() {
     var m = S.m, gf = m.gf, ga = m.ga, t = T(), cost = MG.cost(S.tac);
     var win = gf > ga || (m.pk && m.pk[0] > m.pk[1]);
     m.win = win; m.rating = MG.rating(gf, ga, m.r, m.opp, m.pl); m.hurt = [];
     S.log.push({ opp: m.opp.n, gf: gf, ga: ga, pk: m.pk, rating: m.rating, label: m.label, win: win });
-    Object.keys(S.out).forEach(function (id) { if (--S.out[id] <= 0) delete S.out[id]; });
+    Object.keys(S.out).forEach(function (id) { if (--S.out[id] <= 0) { delete S.out[id]; delete S.why[id]; if (S.st[id] != null) S.st[id] = Math.min(S.st[id], 85); } });   /* 돌아온 선수는 아직 완전한 몸이 아니다 */
     Object.keys(m.played).forEach(function (id) {
-      if (S.st[id] < 45 && m.played[id] > 30 && rng() < .22) { S.out[id] = 2; m.hurt.push(P(id).n); }
+      /* 부상: 90분에 약 3.5%. 지쳤거나(체력 70 아래) 31살 이상이거나 강한 압박을 쓰면 더 자주 */
+      var pp = P(id), risk = .035 * m.played[id] / 90 * (S.st[id] < 70 ? 1 + (70 - S.st[id]) / 22 : 1) * (MK.age(pp) >= 31 ? 1.35 : 1) * (S.tac.press === 'high' ? 1.2 : 1);
+      if (!S.out[id] && rng() < risk) { var inj = hurt(); S.out[id] = inj[1]; S.why[id] = inj[0]; m.hurt.push(pp.n + ' · ' + inj[0] + ' · ' + inj[1] + '경기'); }
       S.st[id] = Math.max(25, Math.round(S.st[id] - cost * m.played[id] / 90));
     });
     var rec = REC[S.mode] + (S.train === 'rest' ? 7 : S.train === 'grow' ? -4 : 0);
     S.squad.forEach(function (id) { S.st[id] = Math.min(100, S.st[id] + rec); });
+    /* 훈련 중 부상: 회복 주간이 아니면 가끔 한 명 */
+    if (rng() < (S.train === 'rest' ? .03 : .08)) { var fit = S.squad.filter(function (id) { return !S.out[id]; }); if (fit.length > 14) { var tid = fit[Math.floor(rng() * fit.length)], ti2 = hurt(true); S.out[tid] = ti2[1]; S.why[tid] = ti2[0]; m.hurt.push(P(tid).n + ' · 훈련 중 ' + ti2[0] + ' · ' + ti2[1] + '경기'); } }
     m.grew = [];
     if (S.train === 'grow') squad().filter(function (p) { return MK.age(p) <= 23 && p.o < 90; }).forEach(function (p) {
       if (rng() < .1) { S.dev[p.id] = (S.dev[p.id] || 0) + 1; delete PC[p.id]; m.grew.push(p.n); }
@@ -246,6 +261,7 @@
     var o = nm.opp, s = '<div class="opp"><span class="tag">' + h(nm.label) + '</span><b>' + h(o.n) + '</b><span class="pw">전력 ' + power(o) + '</span>'
       + '<p><i class="g">약점</i>' + MG.WEAK[o.weak] + '</p><p><i class="r">강점</i>' + MG.STRONG[o.strong] + '</p>';
     if (full) s += '<p><i>수비</i>' + MG.SCOUT.b[o.b] + '</p><p><i>압박</i>' + MG.SCOUT.pr[o.pr] + '</p><p><i>공격</i>' + MG.SCOUT.at[o.at] + '</p><p><i>코너킥 수비</i>' + MG.SCOUT.sp[o.sp] + '</p>';
+    if (o.miss) s += '<p><i>결장</i>' + o.miss.slice(0, 6).map(function (x) { return h(x.n) + '(' + x.w + ')'; }).join(', ') + (o.miss.length > 6 ? ' 외 ' + (o.miss.length - 6) + '명' : '') + '</p>';
     return s + '</div>';
   }
   var TRAIN = [['rest', '회복'], ['att', '공격 전술'], ['def', '수비 전술'], ['sp', '세트피스'], ['grow', '개인 기량']];
@@ -268,7 +284,7 @@
       s += '<div class="box"><h3>스카우트 보고</h3><p class="fine">' + nd.map(function (x) { return MG.ROLE_KO[x.role] + (x.n < MK.WANT[x.role] ? '(' + x.n + '명뿐)' : '(주전 ' + x.lv + ')'); }).join(', ') + ' 보강을 권합니다. 능력치는 추정 범위이고, 데려와 봐야 정확히 압니다.</p></div><div class="list">';
       k.t.forEach(function (t, i) {
         var st = t.st === 'in' ? '영입 완료' : t.st === 'no' ? '협상 결렬' : t.st === 'ref' ? '선수가 거절' : '';
-        s += '<button class="prow tg' + (st ? ' done' : '') + '" data-act="target" data-i="' + i + '"' + (st ? ' disabled' : '') + '><span class="pos">' + t.p.p + '</span><b>' + h(t.p.n) + '</b><span class="num">' + (t.st === 'in' ? t.p.o : t.est[0] + '~' + t.est[1]) + '</span><span class="st' + (!st && t.ask > S.mu.cash ? ' low' : '') + '">' + (st || MK.money(t.ask)) + '</span><span class="attrs"><i>' + t.p.g + '살</i><i>' + h(t.club) + '</i><i>' + t.say + '</i></span></button>';
+        s += '<button class="prow tg' + (st ? ' done' : '') + '" data-act="target" data-i="' + i + '"' + (st ? ' disabled' : '') + '><span class="pos">' + t.p.p + '</span><b>' + h(t.p.n) + '</b><span class="num">' + (t.st === 'in' ? t.p.o : t.est[0] + '~' + t.est[1]) + '</span><span class="st' + (!st && t.ask > S.mu.cash ? ' low' : '') + '">' + (st || MK.money(t.ask)) + '</span><span class="attrs"><i>' + t.p.g + '살</i><i>' + h(t.club) + '</i><i>' + t.say + '</i>' + (t.p.inj ? '<i class="bad">부상 중 · ' + t.p.iw + ' ' + t.p.inj + '경기</i>' : '') + '</span></button>';
       });
       s += '</div><div class="box"><h3>더 찾아보기 · 10억</h3><div class="chips">' + Object.keys(MK.WANT).map(function (r) { return '<button class="chip" data-act="more" data-r="' + r + '"' + (S.mu.cash < 10 ? ' disabled' : '') + '>' + r + '</button>'; }).join('') + '</div><p class="fine">포지션을 고르면 스카우트가 후보 셋을 더 찾아옵니다.</p></div>';
     } else {
@@ -285,7 +301,7 @@
   function dealSheet(html) { return '<div class="shade" data-act="close"></div><div class="sheet deal" role="dialog">' + html + '</div>'; }
   function targetSheet(i) {
     var t = mkt().t[i], cash = S.mu.cash, low = Math.round(t.ask * .9 / 5) * 5;
-    return dealSheet('<h3>' + h(t.p.n) + '<button class="x" data-act="close" aria-label="닫기">✕</button></h3><p class="fine">' + MG.ROLE_KO[t.p.p] + ' · ' + t.p.g + '살 · ' + h(t.club) + ' · 추정 능력 ' + t.est[0] + '~' + t.est[1] + '</p><p>' + t.say + '</p>'
+    return dealSheet('<h3>' + h(t.p.n) + '<button class="x" data-act="close" aria-label="닫기">✕</button></h3><p class="fine">' + MG.ROLE_KO[t.p.p] + ' · ' + t.p.g + '살 · ' + h(t.club) + ' · 추정 능력 ' + t.est[0] + '~' + t.est[1] + '</p><p>' + t.say + '</p>' + (t.p.inj ? '<p class="no">지금 부상 중입니다(' + t.p.iw + '). 데려와도 ' + t.p.inj + '경기는 뛰지 못합니다.</p>' : '')
       + '<p class="price">요구액 <b>' + MK.money(t.ask) + '</b><span>예산 ' + MK.money(cash) + '</span></p>'
       + (t.ask > cash ? '<p class="no">예산이 모자랍니다. 선수를 팔아 돈을 만들거나 깎아서 제안해 보세요.</p>' : '')
       + '<div class="pair"><button class="btn ghost" data-act="bid" data-i="' + i + '" data-v="' + low + '"' + (low > cash ? ' disabled' : '') + '>' + MK.money(low) + '에 제안</button><button class="btn" data-act="bid" data-i="' + i + '" data-v="' + t.ask + '"' + (t.ask > cash ? ' disabled' : '') + '>요구액에 영입</button></div><p class="fine">깎아서 제안하면 거절당할 수 있고, 거절당하면 이번 시장에서는 다시 협상할 수 없습니다.</p>');
@@ -307,7 +323,7 @@
     var tired = squad().filter(function (p) { return S.st[p.id] < 70 || S.out[p.id]; }).sort(function (a, b) { return S.st[a.id] - S.st[b.id]; }).slice(0, 6);
     if (tired.length) {
       s += '<div class="box"><h3>몸 상태</h3><div class="chips">';
-      tired.forEach(function (p) { s += '<span class="chip ' + (S.out[p.id] ? 'low' : stCls(S.st[p.id])) + '">' + h(p.n) + ' ' + (S.out[p.id] ? '부상 ' + S.out[p.id] + '경기' : S.st[p.id]) + '</span>'; });
+      tired.forEach(function (p) { s += '<span class="chip ' + (S.out[p.id] ? 'low' : stCls(S.st[p.id])) + '">' + h(p.n) + ' ' + (S.out[p.id] ? (S.why[p.id] || '부상') + ' ' + S.out[p.id] + '경기' : S.st[p.id]) + '</span>'; });
       s += '</div></div>';
     }
     if (S.mode === 'kr' && S.kr.stage !== 'group') {
@@ -346,7 +362,7 @@
     s += '<div class="roles"><span>역할</span>' + MG.ROLES[role].map(function (o) { return '<button class="chip' + (o[0] === rk ? ' on' : '') + '" data-act="role" data-i="' + i + '" data-v="' + o[0] + '" aria-pressed="' + (o[0] === rk) + '">' + o[1] + '</button>'; }).join('') + '</div><p class="fine">숫자는 이 자리 · 이 역할에서의 점수입니다. 역할을 바꾸면 달라집니다.</p><div class="list">';
     list.forEach(function (p) {
       var inXI = S.xi.indexOf(p.id) >= 0, out = S.out[p.id] > 0, f = MG.fit(p, role), sc = Math.round(MG.slotVal(p, role, rk) * f);
-      s += '<button class="prow' + (p.id === cur ? ' on' : '') + '" data-act="' + (live ? 'subin' : 'put') + '" data-i="' + i + '" data-id="' + p.id + '"' + (out || (live && p.id === cur) ? ' disabled' : '') + '><span class="pos' + (f < .9 ? ' off' : '') + '">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num' + (sc > p.o + 1 ? ' up' : sc < p.o - 3 ? ' dn' : '') + '">' + sc + '</span><span class="st ' + stCls(S.st[p.id]) + '">' + (out ? '부상' : '체력 ' + S.st[p.id]) + '</span><span class="chk">' + (p.id === cur ? '지금' : inXI ? '선발' : '') + '</span>' + attrLine(p) + '</button>';
+      s += '<button class="prow' + (p.id === cur ? ' on' : '') + '" data-act="' + (live ? 'subin' : 'put') + '" data-i="' + i + '" data-id="' + p.id + '"' + (out || (live && p.id === cur) ? ' disabled' : '') + '><span class="pos' + (f < .9 ? ' off' : '') + '">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num' + (sc > p.o + 1 ? ' up' : sc < p.o - 3 ? ' dn' : '') + '">' + sc + '</span><span class="st ' + stCls(S.st[p.id]) + '">' + (out ? (S.why[p.id] || '부상') + ' ' + S.out[p.id] + '경기' : '체력 ' + S.st[p.id]) + '</span><span class="chk">' + (p.id === cur ? '지금' : inXI ? '선발' : '') + '</span>' + attrLine(p) + '</button>';
     });
     return s + '</div></div>';
   }
@@ -417,7 +433,7 @@
     });
     if (m.tired) s += '<p class="no">후반에 체력이 떨어졌습니다. 덜 지친 선수를 쓰거나 압박을 낮춰 보세요.</p>';
     if (m.grew && m.grew.length) s += '<p class="ok">성장: ' + h(m.grew.join(', ')) + ' · 능력치 +1</p>';
-    if (m.hurt.length) s += '<p class="no">부상: ' + h(m.hurt.join(', ')) + ' · 2경기 결장</p>';
+    if (m.hurt.length) m.hurt.forEach(function (x) { s += '<p class="no">부상: ' + h(x) + ' 결장</p>'; });
     s += '</div>';
     return s + '<footer class="dock"><button class="btn" data-act="next">' + (S.end ? '최종 성적 보기' : '다음 경기') + '</button></footer>';
   }
@@ -511,7 +527,7 @@
       if (off > S.mu.cash) return;
       if (!MK.bid(t2.ask, off, rng)) { t2.st = 'no'; msg = '제안이 거절됐습니다. ' + t2.p.n + ' 협상은 끝났습니다.'; }
       else if (t2.p.o >= 85 && rng() < .2) { t2.st = 'ref'; msg = '선수가 이적을 원하지 않습니다 · ' + t2.p.n; }
-      else { t2.st = 'in'; S.mu.cash -= off; S.extra.push(t2.p); S.squad.push(t2.p.id); S.st[t2.p.id] = 100; msg = t2.p.n + ' 영입 · ' + MK.money(off) + ' · 실제 능력 ' + t2.p.o; }
+      else { t2.st = 'in'; S.mu.cash -= off; S.extra.push(t2.p); S.squad.push(t2.p.id); S.st[t2.p.id] = 100; if (t2.p.inj > S.mu.rd) { S.out[t2.p.id] = t2.p.inj - S.mu.rd; S.why[t2.p.id] = t2.p.iw; } msg = t2.p.n + ' 영입 · ' + MK.money(off) + ' · 실제 능력 ' + t2.p.o; }
       save(); closeSheet(); render(); toast(msg);
     }
     else if (a === 'sell') {
