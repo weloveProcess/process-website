@@ -223,8 +223,8 @@
   function vHome() {
     var sv = load(), s = '<section class="hero"><p class="eyebrow">PROCESS GAME</p><h1>내가<br><em>감독</em>이라면</h1><p class="lead">선발과 역할, 전술을 정하고 경기 중에도 멈춰서 지시합니다.</p></section>';
     if (sv && !sv.end) s += '<button class="card resume" data-act="resume"><span class="tag">이어서 하기</span><b>' + h(D[sv.mode].name) + '</b><small>' + sv.log.length + '경기 진행</small></button>';
-    s += '<button class="card team" data-act="new" data-mode="kr"><i class="kit kr"></i><b>대한민국</b><small>26명을 뽑아 조별리그 3경기와 토너먼트를 치릅니다. 지면 끝.</small><span class="tag">대회 · 최대 7경기</span></button>';
-    s += '<button class="card team" data-act="new" data-mode="mu"><i class="kit mu"></i><b>맨유</b><small>리그 38경기를 이어 갑니다. 체력을 나눠 써야 시즌을 버팁니다.</small><span class="tag">시즌 · 38경기</span></button>';
+    s += '<button class="card team" data-act="new" data-mode="kr"><i class="kit kr"></i><b>South Korea</b><small>26명을 뽑아 조별리그 3경기와 토너먼트를 치릅니다. 지면 끝.</small><span class="tag">대회 · 최대 7경기</span></button>';
+    s += '<button class="card team" data-act="new" data-mode="mu"><i class="kit mu"></i><b>Man Utd</b><small>리그 38경기를 이어 갑니다. 체력을 나눠 써야 시즌을 버팁니다.</small><span class="tag">시즌 · 38경기</span></button>';
     s += '<p class="fine">진행은 이 기기에 저장됩니다. 팬이 만든 시뮬레이션이며 구단 · 협회 · 대회와 공식 제휴가 없습니다. 선수 능력치는 재미를 위한 임의의 값입니다.</p>';
     s += '<a class="out" href="../index.html">PROCESS 홈으로</a>';
     return s;
