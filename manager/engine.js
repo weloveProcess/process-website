@@ -23,7 +23,42 @@
     if (p.p === 'GK' || role === 'GK') return .35;
     return NEAR[p.p + '>' + role] || .72;
   }
-  function eff(p, role, st) { return p.o * fit(p, role) * (.8 + .2 * (st == null ? 100 : st) / 100); }
+  /* ── 세부 능력치 ── 포지션 틀(TPL) + 선수마다의 작은 차이 + data.js 의 x(손으로 준 차이) */
+  var ATTR = [['spd', '속도'], ['sho', '슛'], ['pas', '패스'], ['def', '수비'], ['sta', '체력'], ['air', '공중']];
+  var TPL = {
+    GK: { spd: -25, sho: -40, pas: -12, def: 0, sta: -10, air: -2 }, CB: { spd: -6, sho: -25, pas: -8, def: 5, sta: 0, air: 5 },
+    FB: { spd: 4, sho: -15, pas: -2, def: 1, sta: 4, air: -6 }, DM: { spd: -4, sho: -10, pas: 2, def: 4, sta: 3, air: 1 },
+    CM: { spd: -2, sho: -4, pas: 4, def: -3, sta: 3, air: -4 }, AM: { spd: 0, sho: 2, pas: 5, def: -18, sta: -2, air: -8 },
+    W: { spd: 6, sho: 1, pas: 0, def: -20, sta: 0, air: -10 }, ST: { spd: 2, sho: 5, pas: -6, def: -25, sta: -2, air: 3 }
+  };
+  /* 역할마다 보는 능력치와 비중(합 1) */
+  var RW = {
+    'GK:std': { def: .6, air: .2, pas: .2 }, 'GK:sweep': { def: .5, pas: .3, spd: .1, air: .1 },
+    'CB:std': { def: .45, air: .25, spd: .15, pas: .15 }, 'CB:ball': { def: .4, pas: .3, air: .15, spd: .15 },
+    'FB:def': { def: .35, spd: .25, sta: .2, pas: .2 }, 'FB:over': { spd: .3, sta: .3, pas: .25, def: .15 }, 'FB:inv': { pas: .4, def: .25, sta: .2, spd: .15 },
+    'DM:anchor': { def: .45, sta: .2, pas: .2, air: .15 }, 'DM:reg': { pas: .45, def: .3, sta: .15, spd: .1 },
+    'CM:b2b': { sta: .35, pas: .25, def: .2, sho: .2 }, 'CM:play': { pas: .5, spd: .2, sta: .15, sho: .15 }, 'CM:hold': { def: .4, pas: .3, sta: .3 },
+    'AM:play': { pas: .5, spd: .3, sho: .2 }, 'AM:shadow': { sho: .4, spd: .3, pas: .3 },
+    'W:wide': { spd: .45, pas: .3, sho: .25 }, 'W:in': { sho: .4, spd: .35, pas: .25 },
+    'ST:run': { spd: .4, sho: .5, pas: .1 }, 'ST:target': { air: .4, sho: .45, sta: .15 }, 'ST:drop': { pas: .4, sho: .4, spd: .2 }
+  };
+  function stats(p) {
+    if (p.s) return p.s;
+    var t = TPL[p.p], s = {}, h = 7, i;
+    for (i = 0; i < p.id.length; i++) h = (h * 31 + p.id.charCodeAt(i)) % 100003;
+    ATTR.forEach(function (a, j) {
+      var r = ((h * (j + 3) * 9301 + 49297) % 233280) / 233280;
+      s[a[0]] = Math.max(20, Math.min(99, Math.round(p.o + t[a[0]] + r * 6 - 3 + ((p.x && p.x[a[0]]) || 0))));
+    });
+    p.s = s; return s;
+  }
+  /* 그 자리 · 그 역할에서의 점수 — 포지션 틀 그대로인 선수는 제 능력치(o)와 같다 */
+  function slotVal(p, role, k) {
+    var w = RW[role + ':' + roleOk(role, k)], s = stats(p), t = TPL[role], v = 0, key;
+    for (key in w) v += w[key] * (s[key] - t[key]);
+    return v;
+  }
+  function eff(p, role, st, k) { return slotVal(p, role, k) * fit(p, role) * (.8 + .2 * (st == null ? 100 : st) / 100); }
 
   /* 가장 잘 맞는 (자리, 선수) 짝부터 채운다 */
   function autoXI(players, form, stam, out) {
@@ -51,19 +86,21 @@
 
   /* xi = [{p, role, st}] */
   function ratings(xi) {
-    var g = { GK: [], DF: [], MF: [], FW: [] }, wide = [], st = [], all = [], stam = [], taker = 0;
+    var g = { GK: [], DF: [], MF: [], FW: [] }, wide = [], air = [], all = [], stam = [], taker = 0, cbSpd = [], pace = [];
     xi.forEach(function (x) {
-      var e = eff(x.p, x.role, x.st);
+      var e = eff(x.p, x.role, x.st, x.k), a = stats(x.p);
       g[LINE[x.role]].push(e); all.push(e); stam.push(x.st == null ? 100 : x.st);
       if (x.role === 'W' || x.role === 'FB') wide.push(e);
-      if (x.role === 'ST') st.push(e);
-      if (LINE[x.role] === 'MF' || x.role === 'W') taker = Math.max(taker, x.p.o);
+      if (x.role === 'ST' || x.role === 'CB') air.push(a.air - 4);
+      if (x.role === 'CB') cbSpd.push(a.spd);
+      if (LINE[x.role] === 'FW') pace.push(a.spd);
+      if (LINE[x.role] === 'MF' || x.role === 'W') taker = Math.max(taker, (a.sho + a.pas) / 2);
     });
     var gk = avg(g.GK), df = avg(g.DF), mf = avg(g.MF), fw = avg(g.FW);
     return {
       att: .5 * fw + .35 * mf + .15 * df,
       def: .28 * gk + .42 * df + .22 * mf + .08 * fw,
-      mid: mf, fw: fw, wide: avg(wide) || mf, air: avg(st) || fw, avg: avg(all), stam: avg(stam), gk: gk, taker: taker || 75
+      mid: mf, fw: fw, wide: avg(wide) || mf, air: avg(air) || fw, avg: avg(all), stam: avg(stam), gk: gk, taker: taker || 75, cbSpd: avg(cbSpd) || 70, pace: avg(pace) || 75
     };
   }
 
@@ -134,7 +171,7 @@
      home: true 홈 · false 원정 · null 중립 */
   function plan(r, opp, tac, home, roles) {
     var t = fill(tac);
-    var lf = BASE * .95 * Math.exp((r.att - opp.def) / DIV), la = BASE * 1.07 * Math.exp((opp.att - r.def) / DIV);
+    var lf = BASE * .9 * Math.exp((r.att - opp.def) / DIV), la = BASE * 1.13 * Math.exp((opp.att - r.def) / DIV);
     var sf = BASE_S * (1 + (r.air - 76) / 70), sa = BASE_S * (1 + (opp.att - 76) / 70);
     var ph = { att: { v: 0, say: [] }, def: { v: 0, say: [] }, tr: { v: 0, say: [] }, sp: { v: 0, say: [] } };
     var goalO = [], concO = [], goalS = [], concS = [];
@@ -205,6 +242,10 @@
     for (i = 0; i < N('CM:hold') + N('DM:anchor'); i++) { F('att', .985); A('def', .97); }
     if (N('DM:anchor') && s === 'fastCounter') A('tr', .95, '앵커가 역습 길목을 지켰습니다');
     if (N('GK:sweep')) A('def', t.line === 'high' ? .95 : 1.02, t.line === 'high' ? '스위퍼 키퍼가 라인 뒤를 지웠습니다' : null);
+
+    /* ── 능력치가 가르는 것 ── */
+    if (t.line === 'high') { if (r.cbSpd < 70) A('def', 1.09, '느린 센터백이 높은 라인 뒤를 지키지 못했습니다', '센터백이 따라가지 못해 실점'); else if (r.cbSpd >= 78) A('def', .95, '빠른 센터백이 높은 라인을 받쳤습니다'); }
+    if (t.win === 'counter') { if (r.pace >= 84) F('tr', 1.07, '빠른 공격수들이 역습을 살렸습니다', '빠른 발로 치고 나간 {s} 득점'); else if (r.pace < 76) F('tr', .95, '역습을 이끌 빠른 선수가 없었습니다'); }
 
     /* ── 수비 ── */
     if (t.press === 'high') {
@@ -360,7 +401,7 @@
 
   return {
     LINE: LINE, ROLE_KO: ROLE_KO, FORMS: FORMS, WEAK: WEAK, STRONG: STRONG, SCOUT: SCOUT, TABS: TABS, TAC: TAC, DEFAULT: DEFAULT, PRESETS: PRESETS,
-    fill: fill, cost: cost, grade: grade, ROLES: ROLES, roleName: roleName, roleOk: roleOk, playSeg: playSeg,
+    fill: fill, cost: cost, grade: grade, ATTR: ATTR, stats: stats, slotVal: slotVal, ROLES: ROLES, roleName: roleName, roleOk: roleOk, playSeg: playSeg,
     fit: fit, eff: eff, autoXI: autoXI, ratings: ratings, plan: plan, playHalf: playHalf, shootout: shootout,
     simOther: simOther, rating: rating, row: row, addResult: addResult, sorted: sorted, fixtures: fixtures, poisson: poisson
   };

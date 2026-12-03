@@ -82,5 +82,42 @@
     ]
   };
 
+  /* 포지션 틀에서 벗어나는 만큼만 적는다(spd 속도 · sho 슛 · pas 패스 · def 수비 · sta 체력 · air 공중). 나머지는 engine.js 가 채운다 */
+  var X = {
+    k25: { spd: 4, sho: 5 },
+    k24: { pas: 6, sho: 2, spd: -2 },
+    k4: { spd: 6, def: 3 },
+    k26: { spd: 5, sta: 3 },
+    k32: { air: 8, spd: -3 },
+    k31: { spd: 3, sho: 2 },
+    k15: { pas: 4, sta: 4 },
+    k21: { sta: 6, def: 6 },
+    k11: { pas: 3 },
+    k33: { air: 8, spd: -5 },
+    k34: { sho: 5, spd: -6 },
+    k27: { spd: 5 },
+    k28: { spd: 4 },
+    k22: { pas: 2, spd: 2 },
+    m18: { pas: 5, sho: 4, spd: -3 },
+    m20: { sho: 4, spd: 3 },
+    m21: { sho: 3, pas: 2 },
+    m22: { spd: 5, pas: 2 },
+    m23: { air: 6, spd: 5, pas: -4 },
+    m24: { pas: 8, spd: -6 },
+    m6: { air: 8, spd: -10 },
+    m5: { pas: 8, air: -8 },
+    m4: { air: 4, def: 2 },
+    m7: { spd: 8 },
+    m14: { def: 5, air: 5, spd: -8 },
+    m15: { def: 5, pas: -4 },
+    m16: { pas: 5 },
+    m12: { spd: 6, sta: 4 },
+    m10: { sta: 4 },
+    m11: { pas: 4 },
+    m9: { pas: 5, spd: -3 },
+    m19: { sta: 5, sho: 2 }
+  };
+  [KR, MU].forEach(function (t) { t.squad.forEach(function (p) { if (X[p.id]) p.x = X[p.id]; }); });
+
   return { kr: KR, mu: MU };
 });

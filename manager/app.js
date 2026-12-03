@@ -53,7 +53,8 @@
     if (ok) S.xi.forEach(function (id) { if (!id || seen[id] || S.squad.indexOf(id) < 0 || S.out[id] > 0) ok = false; seen[id] = 1; });
     if (!ok) S.xi = MG.autoXI(squad(), S.form, S.st, S.out);
   }
-  function xiObjs() { var slots = MG.FORMS[S.form]; return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], st: S.st[id] }; }); }
+  function xiObjs() { var slots = MG.FORMS[S.form]; return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: S.st[id] }; }); }
+  function attrLine(p) { var a = MG.stats(p); return '<span class="attrs">' + MG.ATTR.map(function (x) { return '<i' + (a[x[0]] >= 82 ? ' class="hi"' : a[x[0]] < 60 ? ' class="lo"' : '') + '>' + x[1] + ' ' + a[x[0]] + '</i>'; }).join('') + '</span>'; }
 
   function nextMatch() {
     var t = T();
@@ -77,7 +78,7 @@
   /* 경기 중 선발 — 뛴 시간만큼 체력이 빠진 값으로 */
   function liveXI() {
     var m = S.m, slots = MG.FORMS[S.form], c = MG.cost(S.tac);
-    return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], st: Math.max(20, S.st[id] - c * (m.played[id] || 0) / 90) }; });
+    return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: Math.max(20, S.st[id] - c * (m.played[id] || 0) / 90) }; });
   }
   function kick() {
     fixXI(false);
@@ -195,7 +196,7 @@
       t.squad.forEach(function (p) {
         if (MG.LINE[p.p] !== L[0]) return;
         var on = S.squad.indexOf(p.id) >= 0;
-        s += '<button class="prow' + (on ? ' on' : '') + '" data-act="toggle" data-id="' + p.id + '" aria-pressed="' + on + '"><span class="pos">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num">' + p.o + '</span><span class="chk">' + (on ? '소집' : '') + '</span></button>';
+        s += '<button class="prow' + (on ? ' on' : '') + '" data-act="toggle" data-id="' + p.id + '" aria-pressed="' + on + '"><span class="pos">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num">' + p.o + '</span><span class="chk">' + (on ? '소집' : '') + '</span>' + attrLine(p) + '</button>';
       });
     });
     var ok = n === t.pick && gk >= 2;
@@ -259,12 +260,12 @@
   function sheet(i) {
     var role = MG.FORMS[S.form][i][0], cur = S.xi[i], live = S.m && !S.m.done, rk = MG.roleOk(role, S.roles[i]);
     var list = squad().filter(function (p) { return !live || p.id === cur || (S.xi.indexOf(p.id) < 0 && S.m.off.indexOf(p.id) < 0); })
-      .sort(function (a, b) { return MG.eff(b, role, S.st[b.id]) - MG.eff(a, role, S.st[a.id]); });
+      .sort(function (a, b) { return MG.eff(b, role, S.st[b.id], rk) - MG.eff(a, role, S.st[a.id], rk); });
     var s = '<div class="shade" data-act="close"></div><div class="sheet" role="dialog" aria-label="선수 고르기"><h3>' + MG.ROLE_KO[role] + (live ? ' · 교체' : '') + '<button class="x" data-act="close" aria-label="닫기">✕</button></h3>';
-    s += '<div class="roles"><span>역할</span>' + MG.ROLES[role].map(function (o) { return '<button class="chip' + (o[0] === rk ? ' on' : '') + '" data-act="role" data-i="' + i + '" data-v="' + o[0] + '" aria-pressed="' + (o[0] === rk) + '">' + o[1] + '</button>'; }).join('') + '</div><div class="list">';
+    s += '<div class="roles"><span>역할</span>' + MG.ROLES[role].map(function (o) { return '<button class="chip' + (o[0] === rk ? ' on' : '') + '" data-act="role" data-i="' + i + '" data-v="' + o[0] + '" aria-pressed="' + (o[0] === rk) + '">' + o[1] + '</button>'; }).join('') + '</div><p class="fine">숫자는 이 자리 · 이 역할에서의 점수입니다. 역할을 바꾸면 달라집니다.</p><div class="list">';
     list.forEach(function (p) {
-      var inXI = S.xi.indexOf(p.id) >= 0, out = S.out[p.id] > 0, f = MG.fit(p, role);
-      s += '<button class="prow' + (p.id === cur ? ' on' : '') + '" data-act="' + (live ? 'subin' : 'put') + '" data-i="' + i + '" data-id="' + p.id + '"' + (out || (live && p.id === cur) ? ' disabled' : '') + '><span class="pos' + (f < .9 ? ' off' : '') + '">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num">' + p.o + '</span><span class="st ' + stCls(S.st[p.id]) + '">' + (out ? '부상' : '체력 ' + S.st[p.id]) + '</span><span class="chk">' + (p.id === cur ? '지금' : inXI ? '선발' : '') + '</span></button>';
+      var inXI = S.xi.indexOf(p.id) >= 0, out = S.out[p.id] > 0, f = MG.fit(p, role), sc = Math.round(MG.slotVal(p, role, rk) * f);
+      s += '<button class="prow' + (p.id === cur ? ' on' : '') + '" data-act="' + (live ? 'subin' : 'put') + '" data-i="' + i + '" data-id="' + p.id + '"' + (out || (live && p.id === cur) ? ' disabled' : '') + '><span class="pos' + (f < .9 ? ' off' : '') + '">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num' + (sc > p.o + 1 ? ' up' : sc < p.o - 3 ? ' dn' : '') + '">' + sc + '</span><span class="st ' + stCls(S.st[p.id]) + '">' + (out ? '부상' : '체력 ' + S.st[p.id]) + '</span><span class="chk">' + (p.id === cur ? '지금' : inXI ? '선발' : '') + '</span>' + attrLine(p) + '</button>';
     });
     return s + '</div></div>';
   }

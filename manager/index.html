@@ -201,6 +201,11 @@ button.chip.on{background:var(--paper);color:var(--ink)}
 .roles span{font-size:12px;color:var(--muted)}
 .roles .chip{font-family:var(--kr);font-weight:700}
 .pl small{font-size:9.5px;font-weight:700;color:#fff;background:rgba(10,44,69,.85);border-radius:5px;padding:0 5px;white-space:nowrap}
+.attrs{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:2px 9px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.attrs i{font-style:normal;white-space:nowrap} .attrs i.hi{color:var(--ok);font-weight:700} .attrs i.lo{opacity:.6}
+.prow .num.up{color:var(--ok)} .prow .num.dn{color:var(--warn)}
+.prow{row-gap:2px}
+.sheet .fine{margin-bottom:8px}
 .opt.on{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:700}
 
 .score{text-align:center;font-family:var(--display);font-weight:900;font-size:72px;line-height:1;padding:18px 0 6px}
@@ -233,10 +238,10 @@ button.chip.on{background:var(--paper);color:var(--ink)}
 </head>
 <body>
 <main id="app" class="app"><noscript>이 게임은 자바스크립트가 필요합니다.</noscript></main>
-<script src="data.js?v=4"></script>
-<script src="engine.js?v=4"></script>
-<script src="board.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="data.js?v=5"></script>
+<script src="engine.js?v=5"></script>
+<script src="board.js?v=5"></script>
+<script src="app.js?v=5"></script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(){});});}
 </script>
