@@ -233,6 +233,12 @@ button.chip.on{background:var(--paper);color:var(--ink)}
 .score.big{padding:6px 0}
 .tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .tl li{display:grid;grid-template-columns:40px 1fr;gap:8px;background:var(--panel);border-radius:12px;padding:10px 12px;font-size:14px;border-left:3px solid var(--ok)}
+.tl li.min{padding:7px 12px;font-size:12.5px;color:var(--paper-dim);border-left-color:rgba(255,255,255,.25);background:rgba(255,255,255,.03)}
+.bdwrap.live{display:flex;justify-content:center}
+.pitchcv{display:block;border-radius:16px;max-width:100%}
+.ctl{gap:10px;align-items:center;flex-wrap:wrap}
+.spd{display:flex;gap:6px}
+.spd .chip{min-width:44px;min-height:44px}
 .tl li.them{border-left-color:var(--bad);color:var(--paper-dim)}
 .tl li.sep{display:block;background:none;border:0;text-align:center;color:var(--muted);font-size:12px;padding:2px}
 .tl b{font-family:var(--display);font-weight:800;color:var(--muted)}
@@ -257,11 +263,12 @@ button.chip.on{background:var(--paper);color:var(--ink)}
 </head>
 <body>
 <main id="app" class="app"><noscript>이 게임은 자바스크립트가 필요합니다.</noscript></main>
-<script src="data.js?v=17"></script>
-<script src="engine.js?v=17"></script>
-<script src="board.js?v=17"></script>
-<script src="market.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="data.js?v=18"></script>
+<script src="engine.js?v=18"></script>
+<script src="board.js?v=18"></script>
+<script src="pitch.js?v=18"></script>
+<script src="market.js?v=18"></script>
+<script src="app.js?v=18"></script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(){});});}
 </script>

@@ -105,11 +105,48 @@
     var m = S.m, slots = MG.FORMS[F()], c = MG.cost(S.tac);
     return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: Math.max(20, S.st[id] - c * (m.played[id] || 0) / 90) }; });
   }
+  /* 경기 통계: [우리, 상대] */
+  function newSt() { return { sot: [0, 0], ck: [0, 0], fl: [0, 0], yc: [0, 0], off: [0, 0] }; }
+  var PT = window.MGPitch;
+  /* 골이 아닌 장면들(슛 · 파울 · 경고 · 오프사이드)을 그 구간에 뿌린다. 결과에는 영향이 없다 */
+  function minors(x, len, pl) {
+    var m = S.m, out = [], xi = liveXI(), att = xi.filter(function (o) { return ['ST', 'W', 'AM', 'CM'].indexOf(o.role) >= 0; });
+    function at() { return m.min + 1 + Math.floor(rng() * len); }
+    function res() { var r = rng(); return r < .34 ? 'save' : r < .72 ? 'wide' : r < .95 ? 'block' : 'post'; }
+    [true, false].forEach(function (us) {
+      var goals = x.ev.filter(function (e) { return e.us === us; }).length, n = Math.max(0, (us ? x.sh : x.shA) - goals), i, e, ks;
+      for (i = 0; i < n; i++) {
+        ks = us ? [pl.t.fin, pl.t.fin, 'shot', 'counter', 'ck:' + pl.t.ck, 'press'] : [m.opp.at === 'W' ? 'cross' : 'through', 'shot', 'counter', 'ck:far', 'cross'];
+        e = { m: at(), us: us, t: 'shot', res: res(), k: ks[Math.floor(rng() * ks.length)] };
+        if (us && att.length) e.who = att[Math.floor(rng() * att.length)].p.id;
+        out.push(e);
+      }
+      var f = Math.round(rng() * 3.4); for (i = 0; i < f; i++) out.push({ m: at(), us: us, t: rng() < .13 ? 'yc' : 'foul', who: us ? xi[1 + Math.floor(rng() * 10)].p.id : null });
+      if (rng() < .3) out.push({ m: at(), us: us, t: 'off' });
+    });
+    return out;
+  }
+  var SHOT_US = { save: '{s}의 슛, 골키퍼가 막았습니다', wide: '{s}의 슛이 빗나갔습니다', block: '{s}의 슛이 수비에 막혔습니다', post: '{s}의 슛이 골대를 맞았습니다' };
+  var SHOT_OP = { save: '상대 슛, {g} 선방', wide: '상대 슛이 빗나갔습니다', block: '상대 슛을 몸으로 막았습니다', post: '상대 슛이 골대를 맞았습니다' };
+  function minor(e) {
+    var m = S.m, st = m.st || (m.st = newSt()), i = e.us ? 0 : 1, who = e.who && P(e.who) ? P(e.who).n : '';
+    if (e.t === 'shot') {
+      if (e.us) m.sh++; else m.shA++;
+      if (e.res === 'save') st.sot[i]++;
+      if ((e.res === 'save' && rng() < .3) || (e.res === 'block' && rng() < .45)) st.ck[i]++;
+      e.text = e.us ? SHOT_US[e.res].replace('{s}', who || '우리') : SHOT_OP[e.res].replace('{g}', P(S.xi[0]).n);
+      if (e.res === 'save' || e.res === 'post') show(e);
+    } else if (e.t === 'foul') st.fl[i]++;
+    else if (e.t === 'yc') { st.fl[i]++; st.yc[i]++; e.text = (e.us ? who : '상대') + ' 경고'; show(e); }
+    else if (e.t === 'off') st.off[i]++;
+    if (!fast() && PT) PT.event(e);
+  }
+  function show(e) { var m = S.m; (m.mv || (m.mv = [])).push(e); var tl = document.getElementById('tl'); if (tl) tl.insertAdjacentHTML('afterbegin', evLi(e)); }
   function kick() {
     fixXI(false);
     var nm = nextMatch();
     S.m = { label: nm.label, opp: nm.opp, ko: nm.ko, home: nm.home, ti: nm.ti, min: 0, simTo: -1, q: [], ev: [], gf: 0, ga: 0, sh: 0, shA: 0, xg: 0, xgA: 0, poss: 50,
-      mood: 'same', subs: 0, off: [], played: {}, pause: false, wait: 0, pk: null, done: false, r: null, pl: null };
+      mood: 'same', subs: 0, off: [], played: {}, pause: false, wait: 0, mv: [], st: newSt(), pk: null, done: false, r: null, pl: null };
     S.scr = 'live'; save(); render();
   }
   /* 지금 선발 · 전술 · 역할 · 분위기로 앞으로 len 분을 셈한다 */
@@ -118,23 +155,25 @@
     var tired = r.stam < 66, x = MG.playSeg(pl, xi, m.min, len, m.mood, tired, rng);
     if (S.train === 'att') pl.lf *= 1.05; else if (S.train === 'def') pl.la *= .95; else if (S.train === 'sp') { pl.sf *= 1.18; pl.sa *= .88; }
     m.r = r; m.pl = pl; if (tired) m.tired = true;
-    m.q = x.ev; m.sh += x.sh; m.shA += x.shA; m.xg += x.xg; m.xgA += x.xgA;
+    m.q = x.ev.concat(minors(x, len, pl)).sort(function (a, b) { return a.m - b.m; }); m.xg += x.xg; m.xgA += x.xgA;
     m.poss = Math.round((m.poss * m.min + pl.poss * len) / (m.min + len));
   }
   function tick() {
     var m = S && S.m; if (!m || m.done || m.pause || S.scr !== 'live') return;
-    if (m.wait > 0) { m.wait--; return; }
+    if (!m.st) m.st = newSt(); if (!m.mv) m.mv = [];
+    if (!fast() && PT && PT.busy()) return;   /* 장면이 끝날 때까지 시계를 세운다 */
     if (m.min % 15 === 0 && m.simTo !== m.min) { seg(15); m.simTo = m.min; }
     m.min++;
     S.xi.forEach(function (id) { m.played[id] = (m.played[id] || 0) + 1; });
     var hit = false;
     while (m.q.length && m.q[0].m <= m.min) {
-      var e = m.q.shift(); m.ev.push(e); if (e.us) m.gf++; else m.ga++; hit = true;
+      var e = m.q.shift();
+      if (e.t) { minor(e); continue; }
+      m.ev.push(e); if (e.us) { m.gf++; m.sh++; m.st.sot[0]++; } else { m.ga++; m.shA++; m.st.sot[1]++; } hit = true;
       var tl = document.getElementById('tl'); if (tl) tl.insertAdjacentHTML('afterbegin', evLi(e));
-      BD.play(document.getElementById('lb'), e, fast());
+      if (!fast() && PT) { e.label = e.us && e.who && P(e.who) ? P(e.who).n : ''; PT.event(e); }
     }
     paintLive(hit);
-    if (hit) m.wait = fast() ? 0 : 13;
     if (m.min === 45 && !m.ht) { m.ht = true; m.pause = true; save(); panel(); }
     else if (m.min >= 90) endMatch();
   }
@@ -142,7 +181,7 @@
   function endMatch() {
     var m = S.m;
     if (m.ko && m.gf === m.ga) m.pk = MG.shootout(m.r, m.opp, rng);
-    finalize(); save(); clearInterval(timer); timer = null; paintLive(false);
+    finalize(); save(); clearInterval(timer); timer = null; paintLive(false); if (PT) PT.finish();
     var el = document.getElementById('after');
     if (el) el.innerHTML = '<footer class="dock"><button class="btn" data-act="go" data-scr="result">결과 보기</button></footer>';
     var c = document.getElementById('ctl'); if (c) c.hidden = true;
@@ -391,21 +430,22 @@
     return s + '<footer class="dock two"><button class="btn ghost" data-act="go" data-scr="lineup">선발 다시</button><button class="btn" data-act="kick">경기 시작</button></footer>';
   }
 
-  function evLi(e) { return '<li class="' + (e.us ? 'us' : 'them') + '"><b>' + e.m + '′</b><span>' + h(e.text) + (e.sp ? '<i class="spt">세트피스</i>' : '') + '</span></li>'; }
+  function evLi(e) { return '<li class="' + (e.us ? 'us' : 'them') + (e.t ? ' min' : '') + '"><b>' + e.m + '′</b><span>' + h(e.text) + (e.sp ? '<i class="spt">세트피스</i>' : '') + '</span></li>'; }
   var MOOD = [['hold', '지키기'], ['same', '균형'], ['attack', '공격적으로']];
   function vLive() {
     var m = S.m;
     return bar(m.label, T().name + ' · ' + m.opp.n) + '<div class="score"><span id="sf">0</span><i>:</i><span id="sa">0</span><p id="clock"></p></div><p class="stat" id="stat"></p>'
-      + '<div class="bdwrap" id="lb">' + BD.live(F()) + '</div><div class="ctl" id="ctl"><button class="btn ghost" data-act="pause">멈추고 지시하기</button></div><div id="after"></div>'
-      + '<ul class="tl" id="tl">' + m.ev.slice().reverse().map(evLi).join('') + '</ul>';
+      + '<div class="bdwrap live" id="lb"></div><div class="ctl" id="ctl"><span class="spd" role="group" aria-label="경기 속도">' + [1, 2, 4].map(function (v) { return '<button class="chip' + ((S.spd || 1) === v ? ' on' : '') + '" data-act="spd" data-v="' + v + '">' + v + '배</button>'; }).join('') + '</span><button class="btn ghost" data-act="pause">멈추고 지시하기</button></div><div id="after"></div>'
+      + '<ul class="tl" id="tl">' + m.ev.concat(m.mv || []).sort(function (a, b) { return b.m - a.m; }).map(evLi).join('') + '</ul>';
   }
   function paintLive(hit) {
     var m = S.m, g = function (id) { return document.getElementById(id); };
     if (!g('sf')) return;
     g('sf').textContent = m.gf; g('sa').textContent = m.ga;
     g('clock').textContent = m.done ? (m.pk ? '승부차기 ' + m.pk[0] + ' : ' + m.pk[1] : '경기 종료') : m.pause && m.min === 45 ? '하프타임' : m.min + '′' + (m.pause ? ' · 멈춤' : '');
-    g('stat').textContent = '슛 ' + m.sh + ' : ' + m.shA + ' · 점유율 ' + m.poss + '% · 교체 ' + m.subs + '/5';
-    if (!hit && !m.pause && !m.done && m.min % 3 === 0) BD.drift(g('lb'), (m.poss - 50) / 40 + (m.mood === 'attack' ? .25 : m.mood === 'hold' ? -.25 : 0), rng);
+    var st = m.st || newSt();
+    g('stat').textContent = '슛 ' + m.sh + '(' + st.sot[0] + ') : ' + m.shA + '(' + st.sot[1] + ') · 점유율 ' + m.poss + '% · 코너킥 ' + st.ck[0] + ' : ' + st.ck[1] + ' · 교체 ' + m.subs + '/5';
+    if (PT) { PT.flow({ poss: clamp01((m.pl ? m.pl.poss : 50) / 100 + (m.mood === 'attack' ? .04 : m.mood === 'hold' ? -.05 : 0)), pressUs: S.tac.press === 'high' ? 2 : 1, pressOp: m.opp.pr === 'H' ? 2 : 1, line: S.tac.line === 'high' ? -4 : S.tac.line === 'deep' ? 4 : 0 }); PT.pause(m.pause); }
   }
   function panel() {
     var m = S.m, el = document.getElementById('after'); if (!el) return;
@@ -414,9 +454,14 @@
       + '<button class="btn" data-act="resume2">경기 계속</button></div>';
     paintLive(false);
   }
+  function clamp01(v) { return Math.max(.25, Math.min(.75, v)); }
+  function oppForm(o) { return MG.FORMS[o.b === 'L' ? '4-4-2' : o.at === 'W' ? '4-3-3' : '4-2-3-1']; }
   function startLive() {
-    paintLive(false); if (S.m.pause) panel();
-    clearInterval(timer); timer = setInterval(tick, fast() ? 4 : 120);
+    var m = S.m;
+    if (PT && !fast() && !m.done) { PT.mount(document.getElementById('lb'), { us: MG.FORMS[F()], op: oppForm(m.opp), names: S.xi.map(function (id) { return tag(P(id).n); }), colUs: T().color, start: m.min >= 45 ? 1 : 0 }); PT.speed(S.spd || 1); }
+    else if (PT) PT.stop();
+    paintLive(false); if (m.pause) panel();
+    clearInterval(timer); timer = setInterval(tick, fast() ? 4 : Math.round(380 / (S.spd || 1)));
   }
 
   var GRADE = { ok: '통했습니다', so: '무난했습니다', no: '막혔습니다' };
@@ -424,7 +469,9 @@
     var m = S.m, res = m.gf > m.ga || (m.pk && m.win) ? ['승리', 'w'] : m.gf < m.ga || m.pk ? ['패배', 'l'] : ['무승부', 'd'];
     var s = bar(m.label, '경기 종료') + '<div class="final"><span class="res ' + res[1] + '">' + res[0] + '</span><div class="score big"><span>' + m.gf + '</span><i>:</i><span>' + m.ga + '</span></div><p>' + h(T().name) + ' · ' + h(m.opp.n) + (m.pk ? ' · 승부차기 ' + m.pk[0] + ':' + m.pk[1] : '') + '</p></div>';
     var ev = m.ev;
-    s += '<p class="stat">슛 ' + m.sh + ' : ' + m.shA + ' · 점유율 ' + m.poss + '% · 기대 득점 ' + m.xg.toFixed(1) + ' : ' + m.xgA.toFixed(1) + '</p>';
+    var st = m.st || newSt();
+    s += '<p class="stat">슛 ' + m.sh + '(' + st.sot[0] + ') : ' + m.shA + '(' + st.sot[1] + ') · 점유율 ' + m.poss + '% · 기대 득점 ' + m.xg.toFixed(1) + ' : ' + m.xgA.toFixed(1) + '</p>'
+      + '<p class="stat">코너킥 ' + st.ck[0] + ' : ' + st.ck[1] + ' · 파울 ' + st.fl[0] + ' : ' + st.fl[1] + ' · 경고 ' + st.yc[0] + ' : ' + st.yc[1] + ' · 오프사이드 ' + st.off[0] + ' : ' + st.off[1] + '</p>';
     if (ev.length) s += '<ul class="tl">' + ev.map(evLi).join('') + '</ul>';
     s += '<div class="box note"><h3>감독 평점 <b>' + m.rating.toFixed(1) + '</b></h3>';
     MG.TABS.forEach(function (t) {
@@ -509,6 +556,7 @@
     else if (a === 'subopen') { app.insertAdjacentHTML('beforeend', subSheet()); }
     else if (a === 'subin') { i = +b.getAttribute('data-i'); S.m.off.push(S.xi[i]); S.xi[i] = id; S.m.subs++; S.m.dirty = true; save(); closeSheet(); render(); }
     else if (a === 'pause') { S.m.pause = true; save(); panel(); }
+    else if (a === 'spd') { S.spd = +b.getAttribute('data-v'); save(); [].forEach.call(b.parentNode.children, function (c) { c.classList.toggle('on', c === b); }); if (PT) PT.speed(S.spd); if (timer) { clearInterval(timer); timer = setInterval(tick, fast() ? 4 : Math.round(380 / S.spd)); } }
     else if (a === 'resume2') resume();
     else if (a === 'close') { closeSheet(); }
     else if (a === 'put') { i = +b.getAttribute('data-i'); var j = S.xi.indexOf(id); if (j >= 0) S.xi[j] = S.xi[i]; S.xi[i] = id; save(); render(); }
