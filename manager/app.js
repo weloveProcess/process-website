@@ -337,11 +337,13 @@
     return s + '<footer class="dock"><button class="btn" data-act="go" data-scr="lineup">선발 짜기</button></footer>';
   }
 
+  /* 운동장 위 이름표: 길면 줄인다(Heung-Min Son → Heung-Min, M. Fernández-Pardo → Fernández-Pardo) */
+  function tag(n) { if (n.length <= 12) return n; var t = n.split(' '); if (t.length < 2) return n; return /^.\.$/.test(t[0]) ? t.slice(1).join(' ') : t.slice(0, -1).join(' '); }
   function pitch(tap) {
     var slots = MG.FORMS[F()], s = '<div class="pitch"><span class="circle"></span>';
     S.xi.forEach(function (id, i) {
       var p = P(id), f = MG.fit(p, slots[i][0]), st = S.st[id];
-      s += '<' + (tap ? 'button data-act="slot" data-i="' + i + '"' : 'div') + ' class="pl' + (slots[i][0] === 'GK' ? ' gk' : '') + (f < .9 ? ' off' : '') + ' ' + stCls(st) + '" style="left:' + slots[i][1] + '%;top:' + slots[i][2] + '%"><i>' + slots[i][0] + '</i><u>' + h(p.n) + '</u>' + (S.roles[i] && S.roles[i] !== MG.ROLES[slots[i][0]][0][0] ? '<small>' + MG.roleName(slots[i][0], S.roles[i]) + '</small>' : '') + '</' + (tap ? 'button' : 'div') + '>';
+      s += '<' + (tap ? 'button data-act="slot" data-i="' + i + '"' : 'div') + ' class="pl' + (slots[i][0] === 'GK' ? ' gk' : '') + (f < .9 ? ' off' : '') + ' ' + stCls(st) + '" style="left:' + slots[i][1] + '%;top:' + slots[i][2] + '%"><i>' + slots[i][0] + '</i><u>' + h(tag(p.n)) + '</u>' + (S.roles[i] && S.roles[i] !== MG.ROLES[slots[i][0]][0][0] ? '<small>' + MG.roleName(slots[i][0], S.roles[i]) + '</small>' : '') + '</' + (tap ? 'button' : 'div') + '>';
     });
     return s + '</div>';
   }
