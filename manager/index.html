@@ -148,6 +148,48 @@ button.chip.on{background:var(--paper);color:var(--ink)}
 .phase em{font-style:normal;font-size:12px;font-weight:700;color:var(--paper-dim)}
 .phase.ok em{color:var(--ok)} .phase.no em{color:var(--bad)}
 .spt{font-style:normal;font-size:10.5px;font-weight:700;color:var(--muted);margin-left:6px;white-space:nowrap}
+
+.scout{background:var(--navy);border-radius:16px}
+.scout summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:baseline;justify-content:space-between;padding:12px 16px;min-height:46px}
+.scout summary::-webkit-details-marker{display:none}
+.scout summary b{font-size:15px;white-space:nowrap}
+.scout summary span{font-size:12.5px;color:var(--paper-dim);text-align:right}
+.scout summary::after{content:"펼치기";font-size:11px;color:var(--muted);white-space:nowrap}
+.scout[open] summary::after{content:"접기"}
+.scout[open] summary span{display:none}
+.scout .opp{padding-top:0;border-radius:0 0 16px 16px}
+.scout .opp>.tag,.scout .opp>b,.scout .opp>.pw{display:none}
+.bdwrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.bdwrap p{font-size:12px;color:var(--muted)}
+.bd{display:block;width:100%;border-radius:16px;touch-action:manipulation}
+.bd.tall{width:auto;max-width:100%;height:52dvh;max-height:470px}
+.bd.live{width:auto;max-width:100%;height:36dvh;max-height:330px}
+.bd .gr{fill:var(--pitch)} .bd .gr2{fill:var(--pitch-2)}
+.bd .pl-lines *{fill:none;stroke:rgba(255,255,255,.62);stroke-width:.45}
+.bd .t{stroke-width:.6} .bd .t.us{fill:var(--red);stroke:#fff} .bd .t.gk{fill:var(--gk);stroke:#fff} .bd .t.op{fill:#8e959d;stroke:#15181c}
+.bd .a{fill:none;stroke-width:.95;stroke-linecap:round} .bd .a.w{stroke:#fff} .bd .a.g{stroke:#8dffbc} .bd .a.r{stroke:#ff9a9a}
+.bd .lb{font:700 3px var(--kr);fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:.7;pointer-events:none}
+.bd .lb.dim{fill:rgba(255,255,255,.6)} .bd .lb.g{fill:#8dffbc} .bd .lb.r{fill:#ffb0b0}
+.bd .t,.bd .a,.bd .ring,.bd .ball,.bd .xm,.bd .ln,.bd .pl-lines{pointer-events:none}
+.bd .z{fill:transparent}
+.bd .z[data-act]{cursor:pointer}
+.bd .z.on{fill:rgba(255,255,255,.2)}
+.bd .z.pick{fill:rgba(255,255,255,.06);stroke:rgba(255,255,255,.4);stroke-width:.4;stroke-dasharray:1.6 1.3}
+.bd .z.weak{stroke:#8dffbc;stroke-width:.55;stroke-dasharray:1.6 1.3}
+.bd .z.off{pointer-events:none;fill:rgba(141,255,188,.12)}
+.bd .z.thr{fill:rgba(255,120,120,.16);pointer-events:none}
+.bd .z:focus-visible{outline:none;stroke:#fff;stroke-width:.8}
+.bd .ln{stroke:rgba(255,255,255,.34);stroke-width:.5;stroke-dasharray:2 1.6}
+.bd .ln.on{stroke:#fff;stroke-width:1.1;stroke-dasharray:none}
+.bd .ring{fill:none;stroke:#fff;stroke-width:.75}
+.bd .xm{stroke:#ffb0b0;stroke-width:1;fill:none;stroke-linecap:round}
+.bd .ball{fill:#fff;stroke:#111;stroke-width:.5}
+.bd .flash{fill:none;stroke-width:1.2;opacity:0}
+.bd .flash.us{stroke:#8dffbc;opacity:1;r:5px} .bd .flash.them{stroke:#ff9a9a;opacity:1;r:5px}
+.bd .flash.go{animation:fl .8s ease-out}
+@keyframes fl{from{r:1px;opacity:1}to{r:9px;opacity:.9}}
+.s-live .score{padding:6px 0 0;font-size:56px}
+.s-live .score i{font-size:32px}
 .opt.on{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:700}
 
 .score{text-align:center;font-family:var(--display);font-weight:900;font-size:72px;line-height:1;padding:18px 0 6px}
@@ -180,9 +222,10 @@ button.chip.on{background:var(--paper);color:var(--ink)}
 </head>
 <body>
 <main id="app" class="app"><noscript>이 게임은 자바스크립트가 필요합니다.</noscript></main>
-<script src="data.js?v=2"></script>
-<script src="engine.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="data.js?v=3"></script>
+<script src="engine.js?v=3"></script>
+<script src="board.js?v=3"></script>
+<script src="app.js?v=3"></script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(){});});}
 </script>

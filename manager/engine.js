@@ -234,7 +234,7 @@
     else if (spw === 'short') SF(1.3, '약속된 세트피스에 상대가 속았습니다', '약속 플레이, {s} 마무리'); else SF(1.03);
 
     var score = ph.att.v + ph.def.v + ph.tr.v + ph.sp.v;
-    return { lf: lf, la: la, sf: sf, sa: sa, ph: ph, score: score, goalO: goalO, concO: concO, goalS: goalS, concS: concS };
+    return { t: t, at: at, lf: lf, la: la, sf: sf, sa: sa, ph: ph, score: score, goalO: goalO, concO: concO, goalS: goalS, concS: concS };
   }
 
   function poisson(l, rng) { var L = Math.exp(-l), k = 0, p = 1; do { k++; p *= rng(); } while (p > L); return k - 1; }
@@ -264,6 +264,9 @@
         var tx = own.length && rng() < .65 ? pick(own, rng) : pick(any, rng), e = { m: base + Math.floor(rng() * 45), us: us, sp: sp };
         if (!us && !sp && half === 2 && tired && rng() < .5) tx = '체력이 떨어진 뒤 공간을 내주며 실점';
         if (us) { var p = scorer(xi, sp ? SCORE_SP : SCORE_W, rng); e.who = p.id; tx = tx.replace('{s}', p.n); }
+        /* 작전판에서 재생할 공 길 */
+        if (us) e.k = sp ? (/프리킥|약속/.test(tx) ? 'fk' : 'ck:' + pl.t.ck) : /압박|끊어/.test(tx) ? 'press' : /역습|되찾|긴 패스/.test(tx) ? 'counter' : /중거리/.test(tx) ? 'shot' : pl.t.fin === 'cross' && pl.t.lane === 'center' ? 'shot' : pl.t.fin;
+        else e.k = sp ? (/프리킥/.test(tx) ? 'fk' : 'ck:far') : /역습|라인 뒤|뒤 공간|간격/.test(tx) ? 'counter' : /중거리/.test(tx) ? 'shot' : pl.at === 'W' ? 'cross' : 'through';
         e.text = tx; ev.push(e);
       }
     }

@@ -1,7 +1,7 @@
 /* 내가 감독이라면 — 화면. 진행은 이 기기(localStorage)에만 저장한다. */
 (function () {
   'use strict';
-  var D = window.MGDATA, MG = window.MG, KEY = 'process_manager_v1';
+  var D = window.MGDATA, MG = window.MG, BD = window.MGBoard, KEY = 'process_manager_v1';
   var app = document.getElementById('app'), S = null, timer = null, rng = Math.random;
   var STAGE = { group: '조별리그', r16: '16강', qf: '8강', sf: '4강', f: '결승' };
   var NEXT = { r16: 'qf', qf: 'sf', sf: 'f' };
@@ -232,9 +232,11 @@
 
   function vTactics() {
     var half = S.m && S.m.h1 && !S.m.done, nm = half ? { opp: S.m.opp, label: S.m.label } : nextMatch(), tab = S.tab || 'att';
-    var s = bar(half ? '후반 전술' : '전술', nm.label + ' · ' + nm.opp.n) + oppCard(nm, true);
+    var s = bar(half ? '후반 전술' : '전술', nm.label + ' · ' + nm.opp.n);
+    s += '<details class="scout"' + (S.scoutOpen ? ' open' : '') + '><summary><b>' + h(nm.opp.n) + ' 분석</b><span>' + MG.WEAK[nm.opp.weak] + '</span></summary>' + oppCard(nm, true) + '</details>';
     s += '<div class="presets"><span>한 번에</span>' + MG.PRESETS.map(function (p, i) { return '<button class="chip" data-act="preset" data-i="' + i + '">' + p[0] + '</button>'; }).join('') + '</div>';
     s += '<div class="tabs" role="tablist">' + MG.TABS.map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === tab) + '" class="tab' + (t[0] === tab ? ' on' : '') + '" data-act="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    s += '<div class="bdwrap">' + BD.tactic({ form: S.form, tac: S.tac, opp: nm.opp, tab: tab }) + '<p>' + BD.HINT[tab] + '</p></div>';
     MG.TAC[tab].forEach(function (q) {
       s += '<div class="q"><h3>' + q.q + '</h3><div class="opts n' + q.o.length + '">' + q.o.map(function (o) { return '<button class="opt' + (S.tac[q.k] === o[0] ? ' on' : '') + '" data-act="tac" data-k="' + q.k + '" data-v="' + o[0] + '" aria-pressed="' + (S.tac[q.k] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
     });
@@ -245,7 +247,7 @@
   }
 
   function evLi(e) { return '<li class="' + (e.us ? 'us' : 'them') + '"><b>' + e.m + '′</b><span>' + h(e.text) + (e.sp ? '<i class="spt">세트피스</i>' : '') + '</span></li>'; }
-  function vLive() { return bar(S.m.label, T().name + ' · ' + S.m.opp.n) + '<div class="score"><span id="sf">0</span><i>:</i><span id="sa">0</span><p id="clock">전반</p></div><ul class="tl" id="tl"></ul><div id="after"></div>'; }
+  function vLive() { return bar(S.m.label, T().name + ' · ' + S.m.opp.n) + '<div class="score"><span id="sf">0</span><i>:</i><span id="sa">0</span><p id="clock">전반</p></div><div class="bdwrap" id="lb">' + BD.live(S.form) + '</div><ul class="tl" id="tl"></ul><div id="after"></div>'; }
   function renderLive(half) {
     var m = S.m, hv = half === 1 ? m.h1 : m.h2, tl = document.getElementById('tl'), sf = document.getElementById('sf'), sa = document.getElementById('sa');
     if (!tl) { render(); return; }
@@ -258,13 +260,15 @@
       if (i < hv.ev.length) {
         var e = hv.ev[i++]; if (e.us) f++; else a++;
         tl.insertAdjacentHTML('beforeend', evLi(e)); sf.textContent = f; sa.textContent = a;
-        tl.lastChild.scrollIntoView({ block: 'nearest' });
+        BD.play(document.getElementById('lb'), e, fast);
+        
         return true;
       }
       clearInterval(timer); timer = null; after(half); return false;
     }
     clearInterval(timer);
-    if (quiet || (half === 1 && m.seen1)) { while (step()); } else timer = setInterval(step, hv.ev.length ? 750 : 400);
+    var fast = quiet || (half === 1 && m.seen1);
+    if (fast) { while (step()); } else timer = setInterval(step, hv.ev.length ? 1500 : 400);
   }
   function after(half) {
     var m = S.m, el = document.getElementById('after'); if (!el) return;
@@ -373,6 +377,8 @@
     else if (a === 'next') { S.scr = S.end ? 'end' : 'hub'; S.m = null; save(); render(); }
     else if (a === 'share') share();
   });
+  app.addEventListener('toggle', function (e) { if (S && e.target.classList && e.target.classList.contains('scout')) S.scoutOpen = e.target.open; }, true);
+  app.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('role') === 'button' && e.target.closest('svg')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
   function closeSheet() { var q = app.querySelectorAll('.shade,.sheet'); for (var i = 0; i < q.length; i++) q[i].remove(); }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
 
