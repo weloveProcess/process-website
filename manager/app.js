@@ -15,14 +15,14 @@
   function squad() { return S.squad.map(P); }
   function h(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { S.unsaved = true; } }
-  function load() { try { var r = localStorage.getItem(KEY); var o = r ? JSON.parse(r) : null; return o && o.v === 1 && D[o.mode] ? o : null; } catch (e) { return null; } }
+  function load() { try { var r = localStorage.getItem(KEY); var o = r ? JSON.parse(r) : null; if (!o || o.v !== 1 || !D[o.mode]) return null; o.tac = MG.fill(o.tac); if (o.m && !o.m.pl.ph) o.m = null, o.scr = o.scr === 'live' || o.scr === 'result' ? 'hub' : o.scr; return o; } catch (e) { return null; } }
   function wipe() { try { localStorage.removeItem(KEY); } catch (e) { S = null; } }
   function pickOne(a) { return a[Math.floor(rng() * a.length)]; }
   function power(o) { return Math.round((o.att + o.def) / 2); }
 
   /* ───── 새 게임 ───── */
   function newGame(mode) {
-    S = { v: 1, mode: mode, squad: [], st: {}, out: {}, form: '4-2-3-1', xi: [], tac: { press: 'mid', build: 'short', trans: 'mixed' }, log: [], scr: 'hub', m: null, end: null };
+    S = { v: 1, mode: mode, squad: [], st: {}, out: {}, form: '4-2-3-1', xi: [], tac: MG.fill({}), tab: 'att', log: [], scr: 'hub', m: null, end: null };
     var t = T();
     if (t.pick) {
       var gk = t.squad.filter(function (p) { return p.p === 'GK'; }).slice(0, 3);
@@ -81,15 +81,16 @@
   }
   function second(mood) {
     var m = S.m, xi = xiObjs();
-    m.tired = m.r.stam - MG.PRESS_COST[S.tac.press] * 1.5 < 72;
+    m.pl = MG.plan(m.r, m.opp, S.tac, m.home); /* 하프타임에 바꾼 전술로 */
+    m.tired = m.r.stam - (MG.cost(S.tac) - 20) * 1.5 < 72;
     m.mood = mood;
     m.h2 = MG.playHalf(m.pl, xi, 2, mood, m.tired, rng);
     var gf = m.h1.gf + m.h2.gf, ga = m.h1.ga + m.h2.ga;
     if (m.ko && gf === ga) m.pk = MG.shootout(m.r, m.opp, rng);
-    finalize(); save(); renderLive(2);
+    finalize(); S.scr = 'live'; save(); if (!document.getElementById('tl')) { app.className = 'app s-live'; app.innerHTML = vLive(); } renderLive(2);
   }
   function finalize() {
-    var m = S.m, gf = m.h1.gf + m.h2.gf, ga = m.h1.ga + m.h2.ga, t = T(), cost = 20 + MG.PRESS_COST[S.tac.press];
+    var m = S.m, gf = m.h1.gf + m.h2.gf, ga = m.h1.ga + m.h2.ga, t = T(), cost = MG.cost(S.tac);
     var win = gf > ga || (m.pk && m.pk[0] > m.pk[1]);
     m.gf = gf; m.ga = ga; m.win = win; m.rating = MG.rating(gf, ga, m.r, m.opp, m.pl); m.hurt = [];
     S.log.push({ opp: m.opp.n, gf: gf, ga: ga, pk: m.pk, rating: m.rating, label: m.label, win: win });
@@ -175,13 +176,15 @@
     });
     return s + '</tbody></table>';
   }
-  function oppCard(nm) {
-    return '<div class="opp"><span class="tag">' + h(nm.label) + '</span><b>' + h(nm.opp.n) + '</b><span class="pw">전력 ' + power(nm.opp) + '</span>'
-      + '<p><i class="g">약점</i>' + MG.WEAK[nm.opp.weak] + '</p><p><i class="r">강점</i>' + MG.STRONG[nm.opp.strong] + '</p></div>';
+  function oppCard(nm, full) {
+    var o = nm.opp, s = '<div class="opp"><span class="tag">' + h(nm.label) + '</span><b>' + h(o.n) + '</b><span class="pw">전력 ' + power(o) + '</span>'
+      + '<p><i class="g">약점</i>' + MG.WEAK[o.weak] + '</p><p><i class="r">강점</i>' + MG.STRONG[o.strong] + '</p>';
+    if (full) s += '<p><i>수비</i>' + MG.SCOUT.b[o.b] + '</p><p><i>압박</i>' + MG.SCOUT.pr[o.pr] + '</p><p><i>공격</i>' + MG.SCOUT.at[o.at] + '</p><p><i>코너킥 수비</i>' + MG.SCOUT.sp[o.sp] + '</p>';
+    return s + '</div>';
   }
   function vHub() {
     var t = T(), nm = nextMatch(), s = bar(t.name, S.mode === 'mu' ? (S.mu.rd) + ' / 38 경기' : STAGE[S.kr.stage]);
-    s += oppCard(nm);
+    s += oppCard(nm, true);
     var tired = squad().filter(function (p) { return S.st[p.id] < 70 || S.out[p.id]; }).sort(function (a, b) { return S.st[a.id] - S.st[b.id]; }).slice(0, 6);
     if (tired.length) {
       s += '<div class="box"><h3>몸 상태</h3><div class="chips">';
@@ -228,15 +231,20 @@
   }
 
   function vTactics() {
-    var nm = nextMatch(), s = bar('전술', nm.label + ' · ' + nm.opp.n) + oppCard(nm);
-    ['press', 'build', 'trans'].forEach(function (k) {
-      s += '<div class="q"><h3>' + MG.TAC[k].q + '</h3><div class="opts">' + MG.TAC[k].o.map(function (o) { return '<button class="opt' + (S.tac[k] === o[0] ? ' on' : '') + '" data-act="tac" data-k="' + k + '" data-v="' + o[0] + '" aria-pressed="' + (S.tac[k] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
+    var half = S.m && S.m.h1 && !S.m.done, nm = half ? { opp: S.m.opp, label: S.m.label } : nextMatch(), tab = S.tab || 'att';
+    var s = bar(half ? '후반 전술' : '전술', nm.label + ' · ' + nm.opp.n) + oppCard(nm, true);
+    s += '<div class="presets"><span>한 번에</span>' + MG.PRESETS.map(function (p, i) { return '<button class="chip" data-act="preset" data-i="' + i + '">' + p[0] + '</button>'; }).join('') + '</div>';
+    s += '<div class="tabs" role="tablist">' + MG.TABS.map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === tab) + '" class="tab' + (t[0] === tab ? ' on' : '') + '" data-act="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    MG.TAC[tab].forEach(function (q) {
+      s += '<div class="q"><h3>' + q.q + '</h3><div class="opts n' + q.o.length + '">' + q.o.map(function (o) { return '<button class="opt' + (S.tac[q.k] === o[0] ? ' on' : '') + '" data-act="tac" data-k="' + q.k + '" data-v="' + o[0] + '" aria-pressed="' + (S.tac[q.k] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
     });
-    s += '<p class="fine">앞에서 압박하면 체력이 더 빨리 떨어집니다.</p>';
+    s += '<div class="sum">' + MG.TABS.map(function (t) { return '<p><b>' + t[1] + '</b>' + MG.TAC[t[0]].map(function (q) { var l = ''; q.o.forEach(function (o) { if (o[0] === S.tac[q.k]) l = o[1]; }); return l; }).join(' · ') + '</p>'; }).join('') + '</div>';
+    s += '<p class="fine">앞에서 압박하거나 즉시 압박을 쓰면 체력이 더 빨리 떨어집니다. 전술은 다음 경기에도 그대로 남습니다.</p>';
+    if (half) return s + '<footer class="dock"><button class="btn" data-act="mood" data-v="same">후반 시작</button></footer>';
     return s + '<footer class="dock two"><button class="btn ghost" data-act="go" data-scr="lineup">선발 다시</button><button class="btn" data-act="kick">경기 시작</button></footer>';
   }
 
-  function evLi(e) { return '<li class="' + (e.us ? 'us' : 'them') + '"><b>' + e.m + '′</b><span>' + h(e.text) + '</span></li>'; }
+  function evLi(e) { return '<li class="' + (e.us ? 'us' : 'them') + '"><b>' + e.m + '′</b><span>' + h(e.text) + (e.sp ? '<i class="spt">세트피스</i>' : '') + '</span></li>'; }
   function vLive() { return bar(S.m.label, T().name + ' · ' + S.m.opp.n) + '<div class="score"><span id="sf">0</span><i>:</i><span id="sa">0</span><p id="clock">전반</p></div><ul class="tl" id="tl"></ul><div id="after"></div>'; }
   function renderLive(half) {
     var m = S.m, hv = half === 1 ? m.h1 : m.h2, tl = document.getElementById('tl'), sf = document.getElementById('sf'), sa = document.getElementById('sa');
@@ -256,14 +264,14 @@
       clearInterval(timer); timer = null; after(half); return false;
     }
     clearInterval(timer);
-    if (quiet) { while (step()); } else timer = setInterval(step, hv.ev.length ? 750 : 400);
+    if (quiet || (half === 1 && m.seen1)) { while (step()); } else timer = setInterval(step, hv.ev.length ? 750 : 400);
   }
   function after(half) {
     var m = S.m, el = document.getElementById('after'); if (!el) return;
     if (half === 1) {
-      document.getElementById('clock').textContent = '전반 종료';
+      document.getElementById('clock').textContent = '전반 종료'; m.seen1 = true;
       if (!m.h1.ev.length) document.getElementById('tl').innerHTML = '<li class="sep">득점 없이 전반이 끝났습니다</li>';
-      el.innerHTML = '<div class="box half"><h3>후반은 어떻게 할까요</h3><div class="opts"><button class="opt" data-act="mood" data-v="same">그대로</button><button class="opt" data-act="mood" data-v="attack">더 공격적으로</button><button class="opt" data-act="mood" data-v="hold">지키기</button></div></div>';
+      el.innerHTML = '<div class="box half"><h3>후반은 어떻게 할까요</h3><div class="opts"><button class="opt" data-act="mood" data-v="same">그대로</button><button class="opt" data-act="mood" data-v="attack">더 공격적으로</button><button class="opt" data-act="mood" data-v="hold">지키기</button></div><button class="btn ghost" data-act="go" data-scr="tactics">전술 바꾸기</button></div>';
     } else {
       document.getElementById('clock').textContent = m.pk ? '승부차기 ' + m.pk[0] + ' : ' + m.pk[1] : '경기 종료';
       el.innerHTML = '<footer class="dock"><button class="btn" data-act="go" data-scr="result">결과 보기</button></footer>';
@@ -271,18 +279,20 @@
     el.scrollIntoView({ block: 'nearest' });
   }
 
-  function uniq(a) { var o = {}, r = []; a.forEach(function (x) { if (!o[x.say]) { o[x.say] = 1; r.push(x.say); } }); return r; }
+  var GRADE = { ok: '통했습니다', so: '무난했습니다', no: '막혔습니다' };
   function vResult() {
     var m = S.m, res = m.gf > m.ga || (m.pk && m.win) ? ['승리', 'w'] : m.gf < m.ga || m.pk ? ['패배', 'l'] : ['무승부', 'd'];
     var s = bar(m.label, '경기 종료') + '<div class="final"><span class="res ' + res[1] + '">' + res[0] + '</span><div class="score big"><span>' + m.gf + '</span><i>:</i><span>' + m.ga + '</span></div><p>' + h(T().name) + ' · ' + h(m.opp.n) + (m.pk ? ' · 승부차기 ' + m.pk[0] + ':' + m.pk[1] : '') + '</p></div>';
     var ev = m.h1.ev.concat(m.h2.ev);
     if (ev.length) s += '<ul class="tl">' + ev.map(evLi).join('') + '</ul>';
-    var good = uniq(m.pl.good), bad = uniq(m.pl.bad);
     s += '<div class="box note"><h3>감독 평점 <b>' + m.rating.toFixed(1) + '</b></h3>';
-    good.forEach(function (x) { s += '<p class="ok">' + x + '</p>'; });
-    bad.forEach(function (x) { s += '<p class="no">' + x + '</p>'; });
+    MG.TABS.forEach(function (t) {
+      var p = m.pl.ph[t[0]], g = MG.grade(p.v), seen = {};
+      s += '<div class="phase ' + g + '"><h4>' + t[1] + '<em>' + GRADE[g] + '</em></h4>';
+      p.say.forEach(function (x) { if (seen[x.t]) return; seen[x.t] = 1; s += '<p class="' + (x.ok ? 'ok' : 'no') + '">' + x.t + '</p>'; });
+      s += '</div>';
+    });
     if (m.tired) s += '<p class="no">후반에 체력이 떨어졌습니다. 덜 지친 선수를 쓰거나 압박을 낮춰 보세요.</p>';
-    if (!good.length && !bad.length && !m.tired) s += '<p>전술 상성은 크게 작용하지 않았습니다. 선수 능력과 운이 갈랐습니다.</p>';
     if (m.hurt.length) s += '<p class="no">부상: ' + h(m.hurt.join(', ')) + ' · 2경기 결장</p>';
     s += '</div>';
     return s + '<footer class="dock"><button class="btn" data-act="next">' + (S.end ? '최종 성적 보기' : '다음 경기') + '</button></footer>';
@@ -356,6 +366,8 @@
     else if (a === 'close') { closeSheet(); }
     else if (a === 'put') { i = +b.getAttribute('data-i'); var j = S.xi.indexOf(id); if (j >= 0) S.xi[j] = S.xi[i]; S.xi[i] = id; save(); render(); }
     else if (a === 'tac') { S.tac[b.getAttribute('data-k')] = b.getAttribute('data-v'); save(); var y2 = window.scrollY; render(); window.scrollTo(0, y2); }
+    else if (a === 'tab') { S.tab = b.getAttribute('data-t'); save(); var y3 = window.scrollY; render(); window.scrollTo(0, y3); }
+    else if (a === 'preset') { var pz = MG.PRESETS[+b.getAttribute('data-i')][1]; for (var kk in pz) S.tac[kk] = pz[kk]; save(); var y4 = window.scrollY; render(); window.scrollTo(0, y4); }
     else if (a === 'kick') kick();
     else if (a === 'mood') second(b.getAttribute('data-v'));
     else if (a === 'next') { S.scr = S.end ? 'end' : 'hub'; S.m = null; save(); render(); }

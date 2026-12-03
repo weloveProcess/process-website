@@ -1,7 +1,8 @@
 /* 내가 감독이라면 — 명단 · 상대 자료.
    시즌이 바뀌면 이 파일만 고친다. 능력치(o)와 상대 전력(att · def)은 운영자가 정한 초안이다.
    p = 주 포지션, a = 둘째 포지션. GK · CB · FB · DM · CM · AM · W · ST
-   상대의 weak · strong 은 engine.js 의 전술 상성 열쇠다. */
+   상대의 weak · strong 은 engine.js 의 전술 상성 열쇠다.
+   b 수비 블록(H 높게 · M 중간 · L 낮게) · pr 압박(H · M · L) · at 공격 방향(W 측면 · C 중앙) · sp 코너킥 수비의 약한 곳(near · far · short) */
 (function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(); else root.MGDATA = f(); })(this, function () {
   function P(id, n, p, o, a) { var x = { id: id, n: n, p: p, o: o }; if (a) x.a = a; return x; }
 
@@ -22,26 +23,26 @@
     ],
     /* pot 1 = 우승 후보, 2 = 강팀, 3 = 중간, 4 = 약체 */
     opps: [
-      { n: '일본', att: 85, def: 83, pot: 1, weak: 'weakAir', strong: 'possession' },
-      { n: '이란', att: 81, def: 81, pot: 1, weak: 'slowBack', strong: 'aerial' },
-      { n: '호주', att: 78, def: 80, pot: 1, weak: 'weakPressure', strong: 'aerial' },
-      { n: '우즈베키스탄', att: 78, def: 77, pot: 2, weak: 'slowBack', strong: 'pressResist' },
-      { n: '사우디아라비아', att: 77, def: 76, pot: 2, weak: 'weakWide', strong: 'fastCounter' },
-      { n: '카타르', att: 77, def: 73, pot: 2, weak: 'weakAir', strong: 'fastCounter' },
-      { n: '요르단', att: 75, def: 75, pot: 2, weak: 'weakPressure', strong: 'fastCounter' },
-      { n: '이라크', att: 74, def: 75, pot: 2, weak: 'weakWide', strong: 'aerial' },
-      { n: '아랍에미리트', att: 74, def: 73, pot: 2, weak: 'slowBack', strong: 'possession' },
-      { n: '오만', att: 70, def: 71, pot: 3, weak: 'weakAir', strong: 'fastCounter' },
-      { n: '바레인', att: 69, def: 71, pot: 3, weak: 'narrow', strong: 'aerial' },
-      { n: '중국', att: 69, def: 70, pot: 3, weak: 'weakPressure', strong: 'aerial' },
-      { n: '시리아', att: 68, def: 70, pot: 3, weak: 'narrow', strong: 'fastCounter' },
-      { n: '태국', att: 69, def: 67, pot: 3, weak: 'weakAir', strong: 'possession' },
-      { n: '인도네시아', att: 68, def: 67, pot: 3, weak: 'slowBack', strong: 'fastCounter' },
-      { n: '베트남', att: 67, def: 67, pot: 4, weak: 'weakAir', strong: 'possession' },
-      { n: '팔레스타인', att: 65, def: 68, pot: 4, weak: 'narrow', strong: 'aerial' },
-      { n: '키르기스스탄', att: 65, def: 66, pot: 4, weak: 'weakPressure', strong: 'aerial' },
-      { n: '말레이시아', att: 65, def: 64, pot: 4, weak: 'weakWide', strong: 'fastCounter' },
-      { n: '인도', att: 63, def: 64, pot: 4, weak: 'weakPressure', strong: 'aerial' }
+      { n: '일본', att: 85, def: 83, pot: 1, weak: 'weakAir', strong: 'possession', b: 'H', pr: 'H', at: 'C', sp: 'near' },
+      { n: '이란', att: 81, def: 81, pot: 1, weak: 'slowBack', strong: 'aerial', b: 'M', pr: 'M', at: 'W', sp: 'far' },
+      { n: '호주', att: 78, def: 80, pot: 1, weak: 'weakPressure', strong: 'aerial', b: 'M', pr: 'H', at: 'W', sp: 'short' },
+      { n: '우즈베키스탄', att: 78, def: 77, pot: 2, weak: 'slowBack', strong: 'pressResist', b: 'M', pr: 'M', at: 'C', sp: 'far' },
+      { n: '사우디아라비아', att: 77, def: 76, pot: 2, weak: 'weakWide', strong: 'fastCounter', b: 'M', pr: 'L', at: 'W', sp: 'near' },
+      { n: '카타르', att: 77, def: 73, pot: 2, weak: 'weakAir', strong: 'fastCounter', b: 'L', pr: 'L', at: 'C', sp: 'far' },
+      { n: '요르단', att: 75, def: 75, pot: 2, weak: 'weakPressure', strong: 'fastCounter', b: 'L', pr: 'M', at: 'W', sp: 'short' },
+      { n: '이라크', att: 74, def: 75, pot: 2, weak: 'weakWide', strong: 'aerial', b: 'L', pr: 'M', at: 'W', sp: 'near' },
+      { n: '아랍에미리트', att: 74, def: 73, pot: 2, weak: 'slowBack', strong: 'possession', b: 'M', pr: 'M', at: 'C', sp: 'short' },
+      { n: '오만', att: 70, def: 71, pot: 3, weak: 'weakAir', strong: 'fastCounter', b: 'L', pr: 'L', at: 'W', sp: 'far' },
+      { n: '바레인', att: 69, def: 71, pot: 3, weak: 'narrow', strong: 'aerial', b: 'L', pr: 'L', at: 'C', sp: 'near' },
+      { n: '중국', att: 69, def: 70, pot: 3, weak: 'weakPressure', strong: 'aerial', b: 'L', pr: 'M', at: 'W', sp: 'far' },
+      { n: '시리아', att: 68, def: 70, pot: 3, weak: 'narrow', strong: 'fastCounter', b: 'L', pr: 'L', at: 'W', sp: 'short' },
+      { n: '태국', att: 69, def: 67, pot: 3, weak: 'weakAir', strong: 'possession', b: 'M', pr: 'M', at: 'C', sp: 'near' },
+      { n: '인도네시아', att: 68, def: 67, pot: 3, weak: 'slowBack', strong: 'fastCounter', b: 'M', pr: 'H', at: 'W', sp: 'far' },
+      { n: '베트남', att: 67, def: 67, pot: 4, weak: 'weakAir', strong: 'possession', b: 'M', pr: 'M', at: 'C', sp: 'short' },
+      { n: '팔레스타인', att: 65, def: 68, pot: 4, weak: 'narrow', strong: 'aerial', b: 'L', pr: 'L', at: 'W', sp: 'near' },
+      { n: '키르기스스탄', att: 65, def: 66, pot: 4, weak: 'weakPressure', strong: 'aerial', b: 'L', pr: 'M', at: 'W', sp: 'far' },
+      { n: '말레이시아', att: 65, def: 64, pot: 4, weak: 'weakWide', strong: 'fastCounter', b: 'M', pr: 'L', at: 'W', sp: 'short' },
+      { n: '인도', att: 63, def: 64, pot: 4, weak: 'weakPressure', strong: 'aerial', b: 'L', pr: 'L', at: 'C', sp: 'near' }
     ]
   };
 
@@ -59,25 +60,25 @@
       P('m23', '셰슈코', 'ST', 81), P('m24', '지르크제이', 'ST', 77, 'AM'), P('m25', '치도 오비', 'ST', 68)
     ],
     opps: [
-      { n: '아스널', att: 89, def: 90, weak: 'slowBack', strong: 'aerial' },
-      { n: '리버풀', att: 90, def: 86, weak: 'weakAir', strong: 'fastCounter' },
-      { n: '맨시티', att: 89, def: 86, weak: 'slowBack', strong: 'possession' },
-      { n: '첼시', att: 86, def: 83, weak: 'weakPressure', strong: 'pressResist' },
-      { n: '뉴캐슬', att: 83, def: 83, weak: 'narrow', strong: 'fastCounter' },
-      { n: '애스턴 빌라', att: 83, def: 82, weak: 'slowBack', strong: 'possession' },
-      { n: '토트넘', att: 82, def: 80, weak: 'slowBack', strong: 'fastCounter' },
-      { n: '브라이턴', att: 80, def: 78, weak: 'weakAir', strong: 'pressResist' },
-      { n: '크리스털 팰리스', att: 79, def: 80, weak: 'narrow', strong: 'fastCounter' },
-      { n: '본머스', att: 80, def: 77, weak: 'weakAir', strong: 'fastCounter' },
-      { n: '노팅엄 포리스트', att: 79, def: 80, weak: 'weakPressure', strong: 'fastCounter' },
-      { n: '브렌트퍼드', att: 78, def: 76, weak: 'weakWide', strong: 'aerial' },
-      { n: '풀럼', att: 77, def: 77, weak: 'slowBack', strong: 'possession' },
-      { n: '에버턴', att: 76, def: 79, weak: 'narrow', strong: 'aerial' },
-      { n: '웨스트햄', att: 76, def: 74, weak: 'weakPressure', strong: 'aerial' },
-      { n: '선덜랜드', att: 74, def: 75, weak: 'weakWide', strong: 'aerial' },
-      { n: '리즈', att: 74, def: 74, weak: 'weakAir', strong: 'fastCounter' },
-      { n: '울버햄프턴', att: 74, def: 73, weak: 'weakPressure', strong: 'fastCounter' },
-      { n: '번리', att: 71, def: 73, weak: 'weakWide', strong: 'aerial' }
+      { n: '아스널', att: 89, def: 90, weak: 'slowBack', strong: 'aerial', b: 'H', pr: 'H', at: 'W', sp: 'far' },
+      { n: '리버풀', att: 90, def: 86, weak: 'weakAir', strong: 'fastCounter', b: 'H', pr: 'H', at: 'W', sp: 'near' },
+      { n: '맨시티', att: 89, def: 86, weak: 'slowBack', strong: 'possession', b: 'H', pr: 'H', at: 'C', sp: 'short' },
+      { n: '첼시', att: 86, def: 83, weak: 'weakPressure', strong: 'pressResist', b: 'H', pr: 'H', at: 'C', sp: 'far' },
+      { n: '뉴캐슬', att: 83, def: 83, weak: 'narrow', strong: 'fastCounter', b: 'M', pr: 'H', at: 'W', sp: 'short' },
+      { n: '애스턴 빌라', att: 83, def: 82, weak: 'slowBack', strong: 'possession', b: 'H', pr: 'M', at: 'C', sp: 'near' },
+      { n: '토트넘', att: 82, def: 80, weak: 'slowBack', strong: 'fastCounter', b: 'H', pr: 'H', at: 'W', sp: 'far' },
+      { n: '브라이턴', att: 80, def: 78, weak: 'weakAir', strong: 'pressResist', b: 'H', pr: 'H', at: 'C', sp: 'near' },
+      { n: '크리스털 팰리스', att: 79, def: 80, weak: 'narrow', strong: 'fastCounter', b: 'L', pr: 'M', at: 'W', sp: 'far' },
+      { n: '본머스', att: 80, def: 77, weak: 'weakAir', strong: 'fastCounter', b: 'M', pr: 'H', at: 'W', sp: 'short' },
+      { n: '노팅엄 포리스트', att: 79, def: 80, weak: 'weakPressure', strong: 'fastCounter', b: 'L', pr: 'L', at: 'W', sp: 'near' },
+      { n: '브렌트퍼드', att: 78, def: 76, weak: 'weakWide', strong: 'aerial', b: 'M', pr: 'M', at: 'W', sp: 'far' },
+      { n: '풀럼', att: 77, def: 77, weak: 'slowBack', strong: 'possession', b: 'M', pr: 'M', at: 'C', sp: 'short' },
+      { n: '에버턴', att: 76, def: 79, weak: 'narrow', strong: 'aerial', b: 'L', pr: 'L', at: 'W', sp: 'near' },
+      { n: '웨스트햄', att: 76, def: 74, weak: 'weakPressure', strong: 'aerial', b: 'L', pr: 'M', at: 'W', sp: 'far' },
+      { n: '선덜랜드', att: 74, def: 75, weak: 'weakWide', strong: 'aerial', b: 'L', pr: 'M', at: 'W', sp: 'short' },
+      { n: '리즈', att: 74, def: 74, weak: 'weakAir', strong: 'fastCounter', b: 'M', pr: 'H', at: 'W', sp: 'near' },
+      { n: '울버햄프턴', att: 74, def: 73, weak: 'weakPressure', strong: 'fastCounter', b: 'L', pr: 'L', at: 'C', sp: 'far' },
+      { n: '번리', att: 71, def: 73, weak: 'weakWide', strong: 'aerial', b: 'L', pr: 'L', at: 'W', sp: 'short' }
     ]
   };
 

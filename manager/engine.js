@@ -51,18 +51,19 @@
 
   /* xi = [{p, role, st}] */
   function ratings(xi) {
-    var g = { GK: [], DF: [], MF: [], FW: [] }, wide = [], st = [], all = [], stam = [];
+    var g = { GK: [], DF: [], MF: [], FW: [] }, wide = [], st = [], all = [], stam = [], taker = 0;
     xi.forEach(function (x) {
       var e = eff(x.p, x.role, x.st);
       g[LINE[x.role]].push(e); all.push(e); stam.push(x.st == null ? 100 : x.st);
       if (x.role === 'W' || x.role === 'FB') wide.push(e);
       if (x.role === 'ST') st.push(e);
+      if (LINE[x.role] === 'MF' || x.role === 'W') taker = Math.max(taker, x.p.o);
     });
     var gk = avg(g.GK), df = avg(g.DF), mf = avg(g.MF), fw = avg(g.FW);
     return {
       att: .5 * fw + .35 * mf + .15 * df,
       def: .28 * gk + .42 * df + .22 * mf + .08 * fw,
-      mid: mf, wide: avg(wide) || mf, air: avg(st) || fw, avg: avg(all), stam: avg(stam), gk: gk
+      mid: mf, fw: fw, wide: avg(wide) || mf, air: avg(st) || fw, avg: avg(all), stam: avg(stam), gk: gk, taker: taker || 75
     };
   }
 
@@ -73,79 +74,204 @@
   var STRONG = {
     pressResist: '압박을 잘 벗겨 냅니다', fastCounter: '역습이 빠릅니다', aerial: '세트피스와 공중볼이 강합니다', possession: '공을 오래 지킵니다'
   };
-  var TAC = {
-    press: { q: '상대가 공을 가졌을 때', o: [['high', '앞에서 압박'], ['mid', '중간에서'], ['low', '내려서']] },
-    build: { q: '우리가 공을 가졌을 때', o: [['short', '짧게 풀기'], ['wide', '측면으로'], ['long', '길게 한 번에']] },
-    trans: { q: '공을 되찾은 순간', o: [['counter', '바로 역습'], ['keep', '공 지키기'], ['mixed', '상황 따라']] }
+  /* 상대 분석 한 줄씩: b 수비 블록 · pr 압박 · at 공격 방향 · sp 코너킥 수비의 약한 곳 */
+  var SCOUT = {
+    b: { H: '수비 라인을 높게 올립니다', M: '중간 높이에서 블록을 섭니다', L: '깊게 내려앉습니다' },
+    pr: { H: '앞에서 강하게 압박합니다', M: '중간에서 기다립니다', L: '거의 압박하지 않습니다' },
+    at: { W: '측면으로 공격합니다', C: '중앙으로 공격합니다' },
+    sp: { near: '가까운 포스트가 약합니다', far: '먼 포스트가 약합니다', short: '짧은 코너킥에 잘 속습니다' }
   };
-  var BASE = 1.22, DIV = 15;
-  var PRESS_COST = { high: 8, mid: 4, low: 0 };
+  var TABS = [['att', '공격'], ['def', '수비'], ['tr', '전환'], ['sp', '세트피스']];
+  var TAC = {
+    att: [
+      { k: 'build', q: '빌드업', o: [['short', '짧게 풀기'], ['mixed', '섞어서'], ['long', '길게']] },
+      { k: 'lane', q: '공격 방향', o: [['wide', '측면'], ['half', '하프스페이스'], ['center', '중앙']] },
+      { k: 'fin', q: '마무리', o: [['cross', '크로스'], ['through', '침투 패스'], ['shot', '중거리 슛']] }
+    ],
+    def: [
+      { k: 'press', q: '압박 높이', o: [['high', '앞에서'], ['mid', '중간에서'], ['low', '내려서']] },
+      { k: 'line', q: '수비 라인', o: [['high', '높게'], ['mid', '중간'], ['deep', '낮게']] },
+      { k: 'force', q: '몰아가는 방향', o: [['in', '안으로'], ['out', '바깥으로']] }
+    ],
+    tr: [
+      { k: 'lose', q: '공을 잃은 순간', o: [['cp', '즉시 압박'], ['drop', '내려서 자리'], ['foul', '파울로 끊기']] },
+      { k: 'win', q: '공을 되찾은 순간', o: [['counter', '바로 역습'], ['mixed', '상황 따라'], ['keep', '공 지키기']] },
+      { k: 'rest', q: '공격할 때 뒤에 남길 인원', o: [['2', '2명'], ['3', '3명'], ['4', '4명']] }
+    ],
+    sp: [
+      { k: 'ck', q: '공격 코너킥', o: [['near', '가까운 포스트'], ['far', '먼 포스트'], ['short', '짧게']] },
+      { k: 'dck', q: '수비 코너킥', o: [['zone', '지역 수비'], ['mix', '섞어서'], ['man', '대인 수비']] },
+      { k: 'fk', q: '프리킥', o: [['direct', '직접 슛'], ['cross', '올리기'], ['routine', '약속 플레이']] }
+    ]
+  };
+  var DEFAULT = { build: 'mixed', lane: 'wide', fin: 'cross', press: 'mid', line: 'mid', force: 'out', lose: 'drop', win: 'mixed', rest: '3', ck: 'far', dck: 'mix', fk: 'cross' };
+  /* 한 번에 바꾸는 묶음 — 세트피스는 건드리지 않는다 */
+  var PRESETS = [
+    ['점유', { build: 'short', lane: 'half', fin: 'through', press: 'high', line: 'high', force: 'in', lose: 'cp', win: 'keep', rest: '3' }],
+    ['압박', { build: 'mixed', lane: 'center', fin: 'shot', press: 'high', line: 'high', force: 'out', lose: 'cp', win: 'counter', rest: '2' }],
+    ['역습', { build: 'mixed', lane: 'wide', fin: 'through', press: 'low', line: 'deep', force: 'in', lose: 'drop', win: 'counter', rest: '3' }],
+    ['선수비', { build: 'long', lane: 'wide', fin: 'cross', press: 'low', line: 'deep', force: 'out', lose: 'drop', win: 'keep', rest: '4' }]
+  ];
+  function fill(t) { var o = {}, k; for (k in DEFAULT) o[k] = t && t[k] != null && valid(k, t[k]) ? t[k] : DEFAULT[k]; return o; }
+  function valid(k, v) { var ok = false; TABS.forEach(function (tb) { TAC[tb[0]].forEach(function (q) { if (q.k === k) q.o.forEach(function (o) { if (o[0] === v) ok = true; }); }); }); return ok; }
+  var BASE = .98, BASE_S = .27, DIV = 15;
+  function cost(t) { return 20 + (t.press === 'high' ? 8 : t.press === 'mid' ? 4 : 0) + (t.lose === 'cp' ? 3 : 0); }
 
-  /* 기대 득점 · 실점과 «왜»를 낸다. home: true 홈 · false 원정 · null 중립 */
+  /* 기대 득점 · 실점(열린 플레이 lf · la, 세트피스 sf · sa)과 국면마다의 «왜».
+     home: true 홈 · false 원정 · null 중립 */
   function plan(r, opp, tac, home) {
-    var lf = BASE * Math.exp((r.att - opp.def) / DIV), la = BASE * Math.exp((opp.att - r.def) / DIV);
-    var good = [], bad = [];
-    function G(m, goal, say) { lf *= m; good.push({ goal: goal, say: say }); }
-    function B(m, goal, say) { la *= m; bad.push({ goal: goal, say: say }); }
+    var t = fill(tac);
+    var lf = BASE * .95 * Math.exp((r.att - opp.def) / DIV), la = BASE * 1.07 * Math.exp((opp.att - r.def) / DIV);
+    var sf = BASE_S * (1 + (r.air - 76) / 70), sa = BASE_S * (1 + (opp.att - 76) / 70);
+    var ph = { att: { v: 0, say: [] }, def: { v: 0, say: [] }, tr: { v: 0, say: [] }, sp: { v: 0, say: [] } };
+    var goalO = [], concO = [], goalS = [], concS = [];
+    function mark(p, e, say) { ph[p].v += Math.log(e); if (say) ph[p].say.push({ ok: e >= 1, t: say }); }
+    function F(p, m, say, goal) { lf *= m; mark(p, m, say); if (goal && m > 1) goalO.push(goal); }      /* 우리 득점 쪽 */
+    function A(p, m, say, goal) { la *= m; mark(p, 1 / m, say); if (goal && m > 1) concO.push(goal); }   /* 실점 쪽 — 1 보다 작으면 좋다 */
+    function SF(m, say, goal) { sf *= m; mark('sp', m, say); if (goal && m > 1) goalS.push(goal); }
+    function SA(p, m, say, goal) { sa *= m; mark(p, 1 / m, say); if (goal && m > 1) concS.push(goal); }
     if (home === true) { lf *= 1.08; la *= .93; } else if (home === false) { lf *= .95; la *= 1.06; }
+    var w = opp.weak, s = opp.strong, b = opp.b || 'M', pr = opp.pr || 'M', at = opp.at || 'W', spw = opp.sp || 'far';
 
-    if (tac.press === 'high') { lf *= 1.08; la *= .96; } else if (tac.press === 'low') { lf *= .88; la *= .86; }
-    if (tac.trans === 'counter') { lf *= 1.06; la *= 1.04; } else if (tac.trans === 'keep') { lf *= .95; la *= .91; } else { la *= .98; }
-    var unit = tac.build === 'short' ? r.mid : tac.build === 'wide' ? r.wide : r.air;
-    lf *= 1 + (unit - r.avg) / 110;
+    /* ── 공격 ── */
+    if (t.build === 'short') {
+      if (pr === 'H') {
+        if (r.mid - r.avg >= 1) F('att', 1.06, '미드필더들이 상대 압박을 풀어냈습니다', '압박을 벗겨 낸 뒤 {s} 득점');
+        else { F('att', .9, '상대의 높은 압박에 짧은 빌드업이 끊겼습니다'); A('att', 1.1, null, '빌드업 실수로 실점'); }
+      } else if (pr === 'L') F('att', 1.05, '압박이 없어 편하게 풀어 나갔습니다');
+    } else if (t.build === 'long') {
+      F('att', 1 + (r.air - r.avg) / 110);
+      if (pr === 'H') F('att', 1.1, '긴 공으로 상대 압박을 넘겼습니다', '긴 패스 한 번에 압박을 넘겨 {s} 득점');
+      else if (pr === 'L') F('att', .92, '기다리는 상대에게 긴 공은 통하지 않았습니다');
+    }
+    if (t.lane === 'wide') {
+      F('att', 1 + (r.wide - r.avg) / 110);
+      if (w === 'weakWide') F('att', 1.18, '측면 공격이 약한 풀백을 흔들었습니다', '측면을 허물고 {s} 득점');
+      if (w === 'narrow') F('att', 1.14, '가운데로 몰린 상대의 측면이 비었습니다', '빈 측면에서 올린 공을 {s} 마무리');
+    } else {
+      F('att', 1 + ((t.lane === 'half' ? r.mid : r.fw) - r.avg) / 110);
+      if (w === 'narrow') F('att', t.lane === 'half' ? .93 : .88, '가운데가 막혀 안쪽 공격이 끊겼습니다');
+      else if (t.lane === 'half' && b === 'M') F('att', 1.06, '하프스페이스에서 블록 사이를 찾았습니다', '하프스페이스로 파고든 {s} 득점');
+      else if (t.lane === 'center' && b === 'H') F('att', 1.06, '올라온 수비 사이로 중앙이 열렸습니다', '중앙 돌파, {s} 득점');
+    }
+    if (t.fin === 'cross') {
+      F('att', 1 + (r.air - r.avg) / 110);
+      if (t.lane === 'center') F('att', .92, '측면을 쓰지 않아 크로스 질이 떨어졌습니다'); else if (t.lane === 'wide') F('att', 1.04);
+      if (w === 'weakAir') F('att', 1.18, '크로스가 공중볼에 약한 수비를 이겼습니다', '크로스를 {s} 머리로');
+      if (s === 'aerial') F('att', .9, '공중볼이 강한 수비에 크로스가 막혔습니다');
+    } else if (t.fin === 'through') {
+      if (t.lane !== 'wide') F('att', 1.04);
+      if (w === 'slowBack') F('att', 1.18, '침투 패스가 느린 뒤 공간을 찔렀습니다', '뒤 공간 침투, {s} 마무리');
+      if (b === 'H') F('att', 1.1, '올라온 라인 뒤가 열렸습니다', '라인을 깨고 {s} 득점');
+      else if (b === 'L') F('att', .9, '내려앉은 수비 뒤에는 공간이 없었습니다');
+    } else {
+      if (b === 'L') F('att', 1.1, '내려앉은 수비 앞에서 중거리 슛이 통했습니다', '{s}의 중거리 슛이 꽂힙니다'); else F('att', .96);
+    }
 
-    var w = opp.weak, s = opp.strong;
-    if (w === 'weakPressure' && tac.press === 'high') G(1.22, '앞선 압박으로 공을 뺏어 {s} 득점', '앞선 압박이 상대 실수를 끌어냈습니다');
-    if (w === 'slowBack' && tac.trans === 'counter') G(1.18, '되찾자마자 뒤 공간으로, {s} 마무리', '빠른 역습이 느린 뒤 공간을 찔렀습니다');
-    if (w === 'slowBack' && tac.build === 'long') G(1.1, '긴 패스 한 번에 뒤 공간, {s} 득점', '긴 패스가 뒤 공간에 통했습니다');
-    if (w === 'weakWide' && tac.build === 'wide') G(1.22, '측면을 허문 크로스, {s} 득점', '측면 공격이 약한 풀백을 흔들었습니다');
-    if (w === 'narrow' && tac.build === 'wide') G(1.16, '빈 측면에서 올린 공을 {s} 마무리', '가운데로 몰린 상대의 측면이 비었습니다');
-    if (w === 'narrow' && tac.build === 'short') { lf *= .92; bad.push({ say: '가운데가 막혀 짧은 패스가 끊겼습니다' }); }
-    if (w === 'weakAir' && tac.build === 'long') G(1.22, '길게 띄운 공을 {s} 머리로', '긴 공이 공중볼에 약한 수비를 이겼습니다');
+    /* ── 수비 ── */
+    if (t.press === 'high') {
+      F('def', 1.06); A('def', .96);
+      if (w === 'weakPressure') F('def', 1.18, '앞선 압박이 상대 실수를 끌어냈습니다', '앞선 압박으로 공을 뺏어 {s} 득점');
+      if (s === 'pressResist') A('def', 1.28, '상대가 압박을 벗겨 내 뒤가 열렸습니다', '압박이 벗겨지며 실점');
+      if (s === 'fastCounter') A('def', 1.12, '올라선 수비 뒤로 역습을 맞았습니다', '역습 한 번에 실점');
+      if (s === 'possession') F('def', 1.06, '점유하려는 상대를 앞에서 끊었습니다', '높은 위치에서 끊어 {s} 득점');
+    } else if (t.press === 'low') {
+      F('def', .9); A('def', .88);
+      if (s === 'aerial') SA('def', 1.25, '내려서다 세트피스를 많이 내줬습니다', '세트피스에서 헤더 실점');
+      if (s === 'fastCounter') A('def', .9, '내려선 수비가 역습 길을 막았습니다');
+      if (s === 'possession') F('def', .9, '공을 오래 내줘 공격 기회가 적었습니다');
+    } else if (s === 'possession') F('def', .95, '공을 오래 내줘 공격 기회가 적었습니다');
+    if (t.press === 'high' && t.line === 'deep') A('def', 1.14, '압박과 수비 라인 사이가 벌어졌습니다', '벌어진 간격으로 실점');
+    else if (t.press === 'low' && t.line === 'high') A('def', 1.1, '압박 없이 라인만 높아 뒤를 내줬습니다', '라인 뒤 공간으로 실점');
+    else if (t.press === 'high' && t.line === 'high') A('def', .95, '앞뒤 간격이 촘촘했습니다');
+    else if (t.press === 'low' && t.line === 'deep') A('def', .96, '낮은 블록이 단단했습니다');
+    if (t.line === 'high' && s === 'fastCounter') A('def', 1.14, '높은 라인 뒤로 역습을 맞았습니다', '라인 뒤로 뛰는 역습에 실점');
+    if (t.line === 'deep' && s === 'fastCounter') A('def', .93);
+    if (t.line === 'deep' && s === 'aerial') SA('def', 1.12, '낮은 라인이 골문 앞 공중볼을 불렀습니다');
+    if ((at === 'W') === (t.force === 'in')) A('def', .92, at === 'W' ? '측면 공격을 안으로 몰아 막았습니다' : '중앙 공격을 바깥으로 밀어냈습니다');
+    else A('def', 1.1, at === 'W' ? '상대가 좋아하는 측면을 열어 줬습니다' : '상대가 강한 중앙으로 몰아 줬습니다', at === 'W' ? '측면 돌파에 실점' : '중앙이 뚫리며 실점');
+    if (t.force === 'out' && s === 'aerial') A('def', 1.05, '바깥으로 몰았지만 크로스를 내줬습니다', '크로스에 헤더 실점');
 
-    if (s === 'pressResist' && tac.press === 'high') B(1.3, '압박이 벗겨지며 실점', '상대가 압박을 벗겨 내 뒤가 열렸습니다');
-    if (s === 'fastCounter' && tac.press === 'high') B(1.25, '역습 한 번에 실점', '올라선 수비 뒤로 역습을 맞았습니다');
-    if (s === 'fastCounter' && tac.press === 'low') { la *= .86; good.push({ say: '내려선 수비가 역습 길을 막았습니다' }); }
-    if (s === 'fastCounter' && tac.trans === 'keep') { la *= .92; good.push({ say: '공을 지켜 역습 기회를 주지 않았습니다' }); }
-    if (s === 'aerial' && tac.press === 'low') B(1.25, '세트피스에서 헤더 실점', '내려서다 세트피스를 많이 내줬습니다');
-    if (s === 'possession' && tac.press === 'high') { lf *= 1.08; la *= 1.05; good.push({ goal: '높은 위치에서 끊어 {s} 득점', say: '점유하려는 상대를 앞에서 끊었습니다' }); }
-    if (s === 'possession' && tac.press !== 'high') { lf *= .86; la *= 1.06; bad.push({ goal: '오래 끌려다니다 실점', say: '공을 오래 내줘 공격 기회가 적었습니다' }); }
+    /* ── 전환 ── */
+    if (t.lose === 'cp') {
+      F('tr', 1.04); A('tr', .94);
+      if (s === 'pressResist') A('tr', 1.1, '재압박이 벗겨져 넓은 공간을 내줬습니다', '재압박이 풀리며 실점');
+      if (s === 'fastCounter') A('tr', .88, '즉시 압박으로 역습의 싹을 잘랐습니다');
+    } else if (t.lose === 'drop') {
+      if (s === 'fastCounter') A('tr', .94, '빨리 내려서 역습을 늦췄습니다');
+      if (s === 'possession') A('tr', 1.05, '물러나는 사이 상대가 편하게 공을 돌렸습니다');
+    } else { A('tr', .93, '끊어야 할 때 끊었습니다'); SA('tr', 1.2, '파울로 프리킥을 많이 내줬습니다', '프리킥에서 실점'); }
+    if (t.win === 'counter') {
+      A('tr', 1.03);
+      if (w === 'slowBack') F('tr', 1.18, '빠른 역습이 느린 뒤 공간을 찔렀습니다', '되찾자마자 뒤 공간으로, {s} 마무리');
+      if (b === 'H') F('tr', 1.1, '올라온 상대 뒤로 역습이 통했습니다', '역습, {s} 득점');
+      else if (b === 'L') F('tr', .94, '내려앉은 상대에게 역습 공간이 없었습니다');
+    } else if (t.win === 'keep') {
+      F('tr', .96); A('tr', .92);
+      if (s === 'possession') A('tr', .95, '공을 지켜 상대의 점유를 끊었습니다');
+      if (s === 'fastCounter') A('tr', .94, '공을 지켜 역습 기회를 주지 않았습니다');
+    }
+    if (t.rest === '2') {
+      F('tr', 1.08);
+      if (s === 'fastCounter') A('tr', 1.25, '뒤에 둘만 남겨 역습에 당했습니다', '수가 모자란 역습 수비, 실점'); else A('tr', 1.08);
+    } else if (t.rest === '4') {
+      A('tr', .9);
+      if (b === 'L') F('tr', .88, '뒤에 넷을 남겨 공격 숫자가 모자랐습니다'); else F('tr', .93);
+    } else if (s === 'fastCounter') A('tr', .97);
 
-    return { lf: lf, la: la, good: good, bad: bad };
+    /* ── 세트피스 ── */
+    if (t.ck === spw) SF(1.7, '코너킥이 상대의 약한 곳을 노렸습니다', t.ck === 'short' ? '짧은 코너킥에서 {s} 득점' : '코너킥, {s} 헤더 득점');
+    else if (t.ck === 'short') SF(.9);
+    else if (s === 'aerial') SF(.88, '공중볼이 강한 수비에 코너킥이 걸렸습니다');
+    if (s === 'aerial') {
+      if (t.dck === 'man') SA('sp', .8, '대인 수비로 강한 헤더를 묶었습니다');
+      else if (t.dck === 'zone') SA('sp', 1.18, '지역 수비가 강한 헤더를 놓쳤습니다', '코너킥에서 헤더 실점');
+      else SA('sp', .95);
+    } else if (t.dck === 'zone') SA('sp', .9, '지역 수비가 코너킥을 잘 걷어 냈습니다');
+    else if (t.dck === 'mix') SA('sp', .95);
+    if (t.fk === 'direct') { var k = 1 + (r.taker - 80) / 45; SF(k, k >= 1.08 ? '프리킥 키커가 위협적이었습니다' : k <= .95 ? '직접 찰 키커가 마땅치 않았습니다' : null, '프리킥 직접 슛, {s} 득점'); }
+    else if (t.fk === 'cross') { SF(1 + (r.air - 76) / 90); if (w === 'weakAir') SF(1.15, '프리킥 크로스가 공중볼 약점을 찔렀습니다', '프리킥을 {s} 머리로'); }
+    else if (spw === 'short') SF(1.3, '약속된 세트피스에 상대가 속았습니다', '약속 플레이, {s} 마무리'); else SF(1.03);
+
+    var score = ph.att.v + ph.def.v + ph.tr.v + ph.sp.v;
+    return { lf: lf, la: la, sf: sf, sa: sa, ph: ph, score: score, goalO: goalO, concO: concO, goalS: goalS, concS: concS };
   }
 
   function poisson(l, rng) { var L = Math.exp(-l), k = 0, p = 1; do { k++; p *= rng(); } while (p > L); return k - 1; }
   function pick(a, rng) { return a[Math.floor(rng() * a.length)]; }
 
-  var GOAL_ANY = ['짧은 패스 끝에 {s} 득점', '{s}의 중거리 슛이 꽂힙니다', '코너킥에서 {s} 득점', '{s}, 침착한 마무리', '흘러나온 공을 {s} 밀어 넣습니다'];
-  var CONC_ANY = ['수비 실수로 실점', '중거리 슛 실점', '페널티킥 실점', '코너킥에서 실점'];
+  var GOAL_ANY = ['짧은 패스 끝에 {s} 득점', '{s}의 중거리 슛이 꽂힙니다', '{s}, 침착한 마무리', '흘러나온 공을 {s} 밀어 넣습니다'];
+  var CONC_ANY = ['수비 실수로 실점', '중거리 슛 실점', '페널티킥 실점', '혼전 끝에 실점'];
+  var GOAL_SP = ['코너킥에서 {s} 득점', '프리킥 상황, {s} 마무리'], CONC_SP = ['코너킥에서 실점', '프리킥에서 실점'];
   var SCORE_W = { ST: 6, W: 4.5, AM: 3, CM: 1.5, DM: .7, FB: .5, CB: .5, GK: 0 };
+  var SCORE_SP = { ST: 5, CB: 5, DM: 2, CM: 1.5, AM: 1.5, W: 1.5, FB: 1, GK: 0 };
 
-  function scorer(xi, rng) {
-    var t = 0, i; for (i = 0; i < xi.length; i++) t += SCORE_W[xi[i].role] * xi[i].p.o;
-    var r = rng() * t; for (i = 0; i < xi.length; i++) { r -= SCORE_W[xi[i].role] * xi[i].p.o; if (r <= 0) return xi[i].p; }
+  function scorer(xi, W, rng) {
+    var t = 0, i; for (i = 0; i < xi.length; i++) t += W[xi[i].role] * xi[i].p.o;
+    var r = rng() * t; for (i = 0; i < xi.length; i++) { r -= W[xi[i].role] * xi[i].p.o; if (r <= 0) return xi[i].p; }
     return xi[xi.length - 1].p;
   }
 
   /* half 1 · 2. mood: 'same' · 'attack' · 'hold'(후반만). tired: 후반 체력 저하 */
   function playHalf(pl, xi, half, mood, tired, rng) {
-    var lf = pl.lf / 2, la = pl.la / 2, ev = [], i;
+    var lf = pl.lf / 2, la = pl.la / 2, sf = pl.sf / 2, sa = pl.sa / 2, ev = [], base = half === 1 ? 1 : 46;
     if (half === 2) {
       if (mood === 'attack') { lf *= 1.28; la *= 1.22; } else if (mood === 'hold') { lf *= .72; la *= .76; }
       if (tired) la *= 1.18;
     }
-    var gf = poisson(lf, rng), ga = poisson(la, rng), base = half === 1 ? 1 : 46;
-    var goalSay = pl.good.filter(function (x) { return x.goal; }), concSay = pl.bad.filter(function (x) { return x.goal; });
-    for (i = 0; i < gf; i++) {
-      var p = scorer(xi, rng), tx = goalSay.length && rng() < .6 ? pick(goalSay, rng).goal : pick(GOAL_ANY, rng);
-      ev.push({ m: base + Math.floor(rng() * 45), us: true, who: p.id, text: tx.replace('{s}', p.n) });
+    function add(n, us, sp, own, any) {
+      for (var i = 0; i < n; i++) {
+        var tx = own.length && rng() < .65 ? pick(own, rng) : pick(any, rng), e = { m: base + Math.floor(rng() * 45), us: us, sp: sp };
+        if (!us && !sp && half === 2 && tired && rng() < .5) tx = '체력이 떨어진 뒤 공간을 내주며 실점';
+        if (us) { var p = scorer(xi, sp ? SCORE_SP : SCORE_W, rng); e.who = p.id; tx = tx.replace('{s}', p.n); }
+        e.text = tx; ev.push(e);
+      }
     }
-    for (i = 0; i < ga; i++) {
-      var cx = half === 2 && tired && rng() < .5 ? '체력이 떨어진 뒤 공간을 내주며 실점' : concSay.length && rng() < .6 ? pick(concSay, rng).goal : pick(CONC_ANY, rng);
-      ev.push({ m: base + Math.floor(rng() * 45), us: false, text: cx });
-    }
+    var gO = poisson(lf, rng), gS = poisson(sf, rng), cO = poisson(la, rng), cS = poisson(sa, rng);
+    add(gO, true, false, pl.goalO, GOAL_ANY); add(gS, true, true, pl.goalS, GOAL_SP);
+    add(cO, false, false, pl.concO, CONC_ANY); add(cS, false, true, pl.concS, CONC_SP);
     ev.sort(function (a, b) { return a.m - b.m; });
-    return { gf: gf, ga: ga, ev: ev };
+    return { gf: gO + gS, ga: cO + cS, ev: ev };
   }
 
   function shootout(r, opp, rng) {
@@ -157,16 +283,17 @@
 
   /* 우리 팀이 끼지 않은 경기 */
   function simOther(a, b, home, rng) {
-    var la = BASE * 1.08 * Math.exp((a.att - b.def) / DIV), lb = BASE * 1.08 * Math.exp((b.att - a.def) / DIV);
+    var la = 1.32 * Math.exp((a.att - b.def) / DIV), lb = 1.32 * Math.exp((b.att - a.def) / DIV);
     if (home) { la *= 1.08; lb *= .93; }
     return [poisson(la, rng), poisson(lb, rng)];
   }
 
   function rating(gf, ga, r, opp, pl) {
-    var v = 6 + (gf - ga) * .65 + ((opp.att + opp.def) / 2 - (r.att + r.def) / 2) / 9 + pl.good.length * .25 - pl.bad.length * .2;
+    var v = 5.7 + (gf - ga) * .65 + ((opp.att + opp.def) / 2 - (r.att + r.def) / 2) / 9 + pl.score * 1.3;
     if (gf > ga) v += .5; else if (gf < ga) v -= .4;
     return Math.round(Math.max(3, Math.min(10, v)) * 10) / 10;
   }
+  function grade(v) { return v > .06 ? 'ok' : v < -.06 ? 'no' : 'so'; }
 
   function row(i) { return { i: i, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 }; }
   function addResult(t, a, b, ga, gb) {
@@ -190,7 +317,8 @@
   }
 
   return {
-    LINE: LINE, ROLE_KO: ROLE_KO, FORMS: FORMS, WEAK: WEAK, STRONG: STRONG, TAC: TAC, PRESS_COST: PRESS_COST,
+    LINE: LINE, ROLE_KO: ROLE_KO, FORMS: FORMS, WEAK: WEAK, STRONG: STRONG, SCOUT: SCOUT, TABS: TABS, TAC: TAC, DEFAULT: DEFAULT, PRESETS: PRESETS,
+    fill: fill, cost: cost, grade: grade,
     fit: fit, eff: eff, autoXI: autoXI, ratings: ratings, plan: plan, playHalf: playHalf, shootout: shootout,
     simOther: simOther, rating: rating, row: row, addResult: addResult, sorted: sorted, fixtures: fixtures, poisson: poisson
   };
