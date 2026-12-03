@@ -445,7 +445,13 @@
     g('clock').textContent = m.done ? (m.pk ? '승부차기 ' + m.pk[0] + ' : ' + m.pk[1] : '경기 종료') : m.pause && m.min === 45 ? '하프타임' : m.min + '′' + (m.pause ? ' · 멈춤' : '');
     var st = m.st || newSt();
     g('stat').textContent = '슛 ' + m.sh + '(' + st.sot[0] + ') : ' + m.shA + '(' + st.sot[1] + ') · 점유율 ' + m.poss + '% · 코너킥 ' + st.ck[0] + ' : ' + st.ck[1] + ' · 교체 ' + m.subs + '/5';
-    if (PT) { PT.flow({ poss: clamp01((m.pl ? m.pl.poss : 50) / 100 + (m.mood === 'attack' ? .04 : m.mood === 'hold' ? -.05 : 0)), pressUs: S.tac.press === 'high' ? 2 : 1, pressOp: m.opp.pr === 'H' ? 2 : 1, line: S.tac.line === 'high' ? -4 : S.tac.line === 'deep' ? 4 : 0 }); PT.pause(m.pause); }
+    if (PT) {
+      var tc = S.tac, op = m.opp;
+      PT.flow({ poss: clamp01((m.pl ? m.pl.poss : 50) / 100 + (m.mood === 'attack' ? .04 : m.mood === 'hold' ? -.05 : 0)),
+        us: { block: tc.press, line: (tc.line === 'high' ? -4 : tc.line === 'deep' ? 4 : 0) + (m.mood === 'attack' ? -3 : m.mood === 'hold' ? 4 : 0), cp: tc.lose === 'cp', counter: tc.win === 'counter', long: tc.build === 'long', lane: tc.lane, roles: roleList().map(function (r) { return r.k; }) },
+        op: { block: op.pr === 'H' ? 'high' : op.b === 'L' ? 'low' : 'mid', line: op.b === 'H' ? -4 : op.b === 'L' ? 4 : 0, cp: op.pr === 'H', counter: op.strong === 'fastCounter', long: op.strong === 'aerial', lane: op.at === 'W' ? 'wide' : 'center', roles: [] } });
+      PT.pause(m.pause);
+    }
   }
   function panel() {
     var m = S.m, el = document.getElementById('after'); if (!el) return;
