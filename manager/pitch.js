@@ -7,6 +7,7 @@
   var FW = 68, FL = 105, CW = 160, CH = 100, GX = 34, GOAL = 3.66;
   var cv = null, ctx = null, raf = 0, last = 0, T = 0, paused = false, speed = 1, fin = false;
   var P = [], ball = null, queue = [], mode = 'idle', clip = null, fade = 0, fadeTo = null, pops = [], cam = { l: 52, f: 150, pan: 0 }, idle = null, net = 0, trail = [];
+  var rec = [], rp = null;
   var stick = { x: 0, y: 0 }, pad = null, bot = false, keys = {}, PLAYT = 22;
   /* tm[0] 우리 · tm[1] 상대: block 수비 블록 높이 · long 긴 패스 · lane 공격 폭 · roles 자리별 역할 */
   var cfg = { poss: .5, colUs: '#d11a2d', colOp: '#f1f3f7', tm: [tmDef(), tmDef()] };
@@ -34,7 +35,7 @@
     stop(); if (!host) return;
     cv = document.createElement('canvas'); cv.className = 'pitchcv'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '경기 화면');
     host.innerHTML = ''; host.appendChild(cv);
-    cv.addEventListener('click', function () { if (mode === 'clip' && !(clip && clip.play) && !fadeTo && fade <= 0) { pops = []; cut(); } });
+    cv.addEventListener('click', function () { if (mode === 'replay' && !fadeTo) { fadeTo = function () { rp = null; startIdle(false); }; } else if (mode === 'clip' && !(clip && clip.play) && !fadeTo && fade <= 0) { pops = []; clip.skip = true; cut(); } });
     /* 직접 플레이: 화면을 끌면 그 방향으로 몬다. 버튼으로 패스 · 슛 */
     var o0 = null;
     cv.style.touchAction = 'none';
@@ -66,7 +67,7 @@
   function stop() { if (clip && clip.play && clip.e.done) { var d9 = clip.e.done; clip.play = false; try { d9('lost'); } catch (x) { } } if (raf) cancelAnimationFrame(raf); raf = 0; cv = null; ctx = null; P = []; queue = []; clip = null; }
   function names(a) { team(0).forEach(function (p, i) { p.name = a[i] || ''; }); }
   function flow(o) { for (var k in o) { if (k === 'us' || k === 'op') { var d = cfg.tm[k === 'us' ? 0 : 1]; for (var j in o[k]) d[j] = o[k][j]; } else cfg[k] = o[k]; } }
-  function busy() { return !!cv && (queue.length > 0 || mode === 'clip' || !!fadeTo); }
+  function busy() { return !!cv && (queue.length > 0 || mode === 'clip' || mode === 'replay' || !!fadeTo); }
   function event(e) { if (cv) queue.push(e); }
   function pop(text, big, col) { pops.push({ text: text, t: 0, big: big, col: col || '#fff' }); }
 
@@ -213,7 +214,7 @@
     function X(d) { return 50 + d * s; }
     function at(p, px, py) { var w = W(t, px, py); p.x = w.x; p.y = w.y; p.vx = p.vy = 0; }
     function run(p, px, py, sp, after) { p.job = { go: W(t, px, py), sp: sp || 6.5, after: after || 0 }; }
-    trail = []; mode = 'clip'; ball.shot = null; ball.first = null; ball.to = null; ball.z = 0; ball.vx = ball.vy = ball.vz = 0; pops = [];
+    trail = []; rec = []; rp = null; mode = 'clip'; ball.shot = null; ball.first = null; ball.to = null; ball.z = 0; ball.vx = ball.vy = ball.vz = 0; pops = [];
     function setup(bx, by, holder, their) {
       var w = W(t, bx, by); ball.x = w.x; ball.y = w.y;
       if (their) { ball.team = 1 - t; place(t, ball, false); place(1 - t, ball, true); } else { ball.team = t; place(1 - t, ball, false); place(t, ball, true); }
@@ -358,12 +359,12 @@
     if (!past) return;
     s.done = true;
     if (s.res === 'save') { pop('선방'); ball.x = g.x; ball.y = g.y; give(g); clip.end = 1.2; }
-    else if (s.res === 'goal') { ball.vx *= .12; ball.vy *= .12; ball.vz = 0; net = 1; pop('GOAL', true, t ? '#cfd6e4' : '#fff'); if (s.label) pop(s.label); clip.end = 2.6; celebrate(s); }
+    else if (s.res === 'goal') { clip.goalI = Math.max(0, rec.length - 1); ball.vx *= .12; ball.vy *= .12; ball.vz = 0; net = 1; pop('GOAL', true, t ? '#cfd6e4' : '#fff'); if (s.label) pop(s.label); clip.end = 2.6; celebrate(s); }
     else if (s.res === 'post') { pop('골대'); ball.vy = -ball.vy * .45; ball.vx = (ball.x > GX ? 1 : -1) * 5; ball.vz = 2.5; clip.end = 1.4; }
     else { clip.end = 1.1; }
   }
   function celebrate(s) {
-    var t = s.team, w = s.who, cx = w.x > GX ? FW - 4 : 4, cy = t ? FL - 6 : 6;
+    var t = s.team, w = s.who, cx = w.x > GX ? FW - 4 : 4, cy = t ? FL - 6 : 6; if (!t && rnd() < .5) { cx = 1.2; cy = 38 + rnd() * 10; }   /* 감독이 있는 벤치 쪽으로 */
     w.job = { go: { x: cx, y: cy }, sp: 7.5 };
     team(t).forEach(function (p) { if (p !== w && !p.gk) p.job = { go: { x: cx + (rnd() - .5) * 8, y: cy + (t ? -1 : 1) * (2 + rnd() * 8) }, sp: 6.4, after: .3 + rnd() * .5 }; });
     team(1 - t).forEach(function (p) { p.job = { go: { x: p.x, y: p.y }, sp: 1.2 }; });
@@ -435,7 +436,15 @@
     } else if (ball.to && nd < .95 && ball.z < 1.4 && dist(ball.to, ball) > 2) { give(near); lose('차단'); return; }
     else if (!ball.to) { var m2 = team(0).filter(function (q) { return !q.gk; }).sort(function (a2, b2) { return dist(a2, ball) - dist(b2, ball); })[0]; if (dist(m2, ball) < 1.3) give(m2); else if (nd < 1) { give(near); lose('차단'); } }
   }
+  function snap() { return { T: T, b: [ball.x, ball.y, ball.z], p: P.map(function (p) { return [p.x, p.y, p.vx, p.vy, p.face, p.step, p.kickT || 0, p.job && p.job.dive ? 1 : 0]; }) }; }
+  function applyRec(r) { ball.own = null; ball.to = null; ball.shot = null; ball.x = r.b[0]; ball.y = r.b[1]; ball.z = r.b[2]; P.forEach(function (p, i) { var a = r.p[i]; p.x = a[0]; p.y = a[1]; p.vx = a[2]; p.vy = a[3]; p.face = a[4]; p.step = a[5]; p.kickT = a[6]; p.job = a[7] ? { dive: {} } : null; }); }
+  function replayStep(dt) { rp.t += dt * .5; while (rp.i < rp.i1 && rec[rp.i + 1].T <= rp.t) rp.i++; applyRec(rec[rp.i]); if (rp.i >= rp.i1) fadeTo = function () { rp = null; startIdle(false); }; }
   function cut() { var c0 = clip; if (c0 && c0.play) { if (pad) pad.hidden = true; stick.x = stick.y = 0; var r0 = c0.res || 'lost'; c0.play = false; if (c0.e.done) { try { c0.e.done(r0); } catch (x) { if (window.console) console.error(x); } } }
+    if (clip.goalI != null && !clip.rp && !clip.skip && speed < 4 && rec.length > 40) {   /* 골 장면 다시 보기(느리게) */
+      clip.rp = 1; var gi = Math.min(clip.goalI, rec.length - 1), t1 = rec[gi].T, i0 = gi, i1 = gi;
+      while (i0 > 0 && rec[i0].T > t1 - 3.2) i0--; while (i1 < rec.length - 1 && rec[i1].T < t1 + .9) i1++;
+      fadeTo = function () { mode = 'replay'; pops = []; rp = { i: i0, i1: i1, t: rec[i0].T }; applyRec(rec[i0]); }; return;
+    }
     clip.end = 0; fadeTo = function () { startIdle(false); }; }
 
   function update(dt) {
@@ -446,10 +455,11 @@
     else if (fade > 0) fade = Math.max(0, fade - dt * 4);
     if (mode === 'idle' && !fadeTo) { if (queue.length) { var e = queue.shift(); fadeTo = function () { begin(e); }; } else if (fade <= 0) idleStep(dt); }
     else if (mode === 'clip' && !fadeTo) clipStep(dt);
-    think(dt); move(dt); ballStep(dt);
+    if (mode === 'replay') { if (!fadeTo && rp) replayStep(dt); }
+    else { think(dt); move(dt); ballStep(dt); if (mode === 'clip' && clip && !clip.play && rec.length < 900) rec.push(snap()); }
     /* 카메라: 공을 따라가고, 장면에서는 골문 쪽을 조금 더 보여 준다 */
     /* 중계 카메라: 터치라인 밖 높은 곳에서 공을 따라 좌우로 움직인다. 장면에서는 조금 당기고, 슛 순간 더 당긴다 */
-    var tf = (mode === 'clip' ? (clip.play ? (ball.shot ? 150 : 122) : ball.shot ? 170 : 150) : 128) * (1 + clamp((ball.x - 30) / 68, -.1, .55) * .55),   /* 공이 먼 쪽에 있으면 더 당긴다 */ lead = mode === 'clip' ? (clip.team ? -6 : 6) : 0;
+    var tf = (mode === 'replay' ? 165 : mode === 'clip' ? (clip.play ? (ball.shot ? 150 : 122) : ball.shot ? 170 : 150) : 128) * (1 + clamp((ball.x - 30) / 68, -.1, .55) * .55),   /* 공이 먼 쪽에 있으면 더 당긴다 */ lead = mode === 'clip' ? (clip.team ? -6 : 6) : 0;
     cam.f += (tf - cam.f) * Math.min(1, dt * 2.2);
     cam.l += (clamp(FL - ball.y + lead, 20, FL - 20) - cam.l) * Math.min(1, dt * 3);
     var by = pr(ball.x, ball.y, 0).y0, want = clamp(by > 70 ? 70 - by : by < 46 ? 46 - by : 0, -30, 26);   /* 공이 가까운 쪽 · 먼 쪽 터치라인으로 가면 위아래로 따라간다 */
@@ -502,6 +512,7 @@
       var left = clamp(1 - clip.w / PLAYT, 0, 1); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(4, 3, 60, 1.6); c.fillStyle = left < .25 ? '#ff6b5e' : '#ffe14d'; c.fillRect(4, 3, 60 * left, 1.6);
     }
     radar();
+    if (mode === 'replay') { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(3, 3, 25, 6.4); c.fillStyle = '#ffe14d'; c.font = '800 4.2px Montserrat, system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('▶ REPLAY', 5, 7.8); }
     pops.forEach(function (p, n) {
       var a = p.t < .15 ? p.t / .15 : Math.max(0, 1 - (p.t - (p.big ? 1.7 : 1.1)) / .5); c.globalAlpha = Math.min(1, a);
       if (p.big) { c.font = '900 22px Montserrat, system-ui, sans-serif'; c.textAlign = 'center'; c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText(p.text, CW / 2, CH / 2 - 8); c.fillStyle = p.col; c.fillText(p.text, CW / 2, CH / 2 - 8); }
