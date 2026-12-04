@@ -138,6 +138,7 @@ button.chip.on{background:var(--paper);color:var(--ink)}
 .opt{min-height:48px;padding:8px 4px;border:1px solid var(--line-2);border-radius:12px;text-align:center;font-size:13px;font-weight:500}
 .opts.n2{grid-template-columns:repeat(2,1fr)}
 .half .btn{margin-top:2px;min-height:44px}
+.tday{display:flex;align-items:center;gap:8px;margin:0 0 8px}.tday>b{flex:0 0 34px;font-size:12.5px;color:var(--paper-dim)}.tday .chips{flex:1;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}.tday .chip{flex:0 0 auto;min-height:44px;padding:8px 12px;font-family:var(--kr);font-weight:700;font-size:12.5px}
 .gripe{padding:10px 0;border-top:1px solid var(--line-2)}.gripe p{margin:0 0 6px}.gripe .q{color:var(--paper-dim);font-size:13.5px}.gripe .opt{font-size:12px;min-height:44px}
 .half h3+.opts{margin-bottom:10px}.talkres{margin:2px 0 6px;font-size:13px}.talkres.ok,.talkl .ok{color:#7fd69a}.talkres.no,.talkl .no{color:#ff8f86}.talkl{list-style:none;margin:0 0 10px;padding:0;font-size:13px}.talkl li{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line-2)}
 .presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -266,12 +267,12 @@ button.chip.on{background:var(--paper);color:var(--ink)}
 </head>
 <body>
 <main id="app" class="app"><noscript>이 게임은 자바스크립트가 필요합니다.</noscript></main>
-<script src="data.js?v=25"></script>
-<script src="engine.js?v=25"></script>
-<script src="board.js?v=25"></script>
-<script src="pitch.js?v=25"></script>
-<script src="market.js?v=25"></script>
-<script src="app.js?v=25"></script>
+<script src="data.js?v=27"></script>
+<script src="engine.js?v=27"></script>
+<script src="board.js?v=27"></script>
+<script src="pitch.js?v=27"></script>
+<script src="market.js?v=27"></script>
+<script src="app.js?v=27"></script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(){});});}
 </script>

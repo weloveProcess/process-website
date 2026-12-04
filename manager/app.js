@@ -76,10 +76,13 @@
     return wide ? 'W' : 'ST';
   }
   /* 선수 기분(0~100, 처음 70): 뛰면 오르고, 주전급이 못 뛰면 빨리 떨어진다. 기분은 경기력에 조금 반영된다 */
+  /* 경기마다 다시 고른다: 훈련을 골라야 선발로, 전술 네 탭을 모두 눌러야 경기 시작 */
+  function wk() { if (!S.wk) S.wk = { train: false, tabs: {} }; if (!S.wk.tabs) S.wk.tabs = {}; return S.wk; }
+  function tabsLeft() { return MG.TABS.filter(function (t) { return !wk().tabs[t[0]]; }).length; }
   function mor(id) { if (!S.mor) S.mor = {}; return S.mor[id] == null ? 70 : S.mor[id]; }
   function morAdd(id, v) { S.mor[id] = Math.max(5, Math.min(100, Math.round(mor(id) + v))); }
   function mood(id) { var v = mor(id); return v >= 85 ? ['😄', '최고', ''] : v >= 62 ? ['🙂', '좋음', ''] : v >= 45 ? ['😐', '보통', ''] : v >= 28 ? ['😠', '불만', 'mid'] : ['🤬', '폭발 직전', 'low']; }
-  function stEff(id, st) { return Math.max(20, Math.min(100, st + (mor(id) - 70) * .35)); }
+  function stEff(id, st) { return Math.max(20, Math.min(100, st + (mor(id) - 70) * .35 + (S.lazy && S.lazy[id] ? -8 : S.sharp && S.sharp[id] ? 3 : 0))); }
   function standing(id) { var o = squad().slice().sort(function (a, b) { return b.o - a.o; }).map(function (p) { return p.id; }).indexOf(id); return o < 11 ? 'key' : o < 17 ? 'rot' : 'bench'; }
   var GRIPE = { fiery: '“왜 저를 안 쓰십니까? 이해할 수 없습니다.”', pro: '“기회를 주시면 보여 드리겠습니다.”', shy: '“제가 많이 부족한가요…”' };
   function moodAfter(m, win, lose) {
@@ -92,6 +95,7 @@
       else {
         var n = S.miss[id] = (S.miss[id] || 0) + 1, k = standing(id), young = MK.age(pp) <= 21;
         if (S.promise[id]) { d -= 16; delete S.promise[id]; m.note.push(['no', pp.n + ' 🤬 선발 약속을 어겨 크게 화가 났습니다']); }
+        else if (S.lazy && S.lazy[id]) d -= 0;   /* 훈련을 대충 해서 빠진 것은 받아들인다 */
         else if (k === 'key') d -= young ? 4 : 7; else if (k === 'rot') d -= n >= 2 ? (young ? 2 : 4) : 1; else d -= n >= 4 ? 2 : 0;
         if (mor(id) + d < 45 && mor(id) >= 45) m.note.push(['no', pp.n + ' 😠 뛰지 못해 불만이 쌓였습니다']);
       }
@@ -144,7 +148,7 @@
   function roleList() { return MG.FORMS[F()].map(function (sl, i) { return { role: sl[0], k: MG.roleOk(sl[0], S.roles[i]) }; }); }
   /* 경기 중 선발 — 뛴 시간만큼 체력이 빠진 값으로 */
   function liveXI() {
-    var m = S.m, slots = MG.FORMS[F()], c = MG.cost(S.tac);
+    var m = S.m, slots = MG.FORMS[F()], c = MG.cost(S.tac) * fitK();
     return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: stEff(id, Math.max(20, S.st[id] - c * (m.played[id] || 0) / 90)) }; });
   }
   /* 경기 통계: [우리, 상대] */
@@ -204,7 +208,7 @@
   /* 지금 선발 · 전술 · 역할 · 분위기로 앞으로 len 분을 셈한다 */
   function seg(len) {
     var m = S.m, xi = liveXI(), r = MG.ratings(xi), pl = MG.plan(r, m.opp, S.tac, m.home, roleList());
-    if (S.train === 'att') pl.lf *= 1.05; else if (S.train === 'def') pl.la *= .95; else if (S.train === 'sp') { pl.sf *= 1.18; pl.sa *= .88; }
+    var na = Math.min(2, tn('att')), nd = Math.min(2, tn('def')), ns = Math.min(2, tn('sp')); pl.lf *= 1 + .03 * na; pl.la *= 1 - .03 * nd; pl.sf *= 1 + .09 * ns; pl.sa *= 1 - .06 * ns;
     if (m.talk && m.min >= 45) { pl.lf *= 1 + m.talk.eff; pl.la *= 1 - m.talk.eff * .8; }
     var tired = r.stam < 66, x = MG.playSeg(pl, xi, m.min, len, m.mood, tired, rng);
     m.r = r; m.pl = pl; if (tired) m.tired = true;
@@ -256,7 +260,7 @@
     return [pick(['십자인대', '아킬레스건']), n(22, 34)];
   }
   function finalize() {
-    var m = S.m, gf = m.gf, ga = m.ga, t = T(), cost = MG.cost(S.tac);
+    var m = S.m, gf = m.gf, ga = m.ga, t = T(), cost = MG.cost(S.tac) * fitK();
     var win = gf > ga || (m.pk && m.pk[0] > m.pk[1]);
     m.win = win; m.rating = MG.rating(gf, ga, m.r, m.opp, m.pl); m.hurt = [];
     S.log.push({ opp: m.opp.n, gf: gf, ga: ga, pk: m.pk, rating: m.rating, label: m.label, win: win });
@@ -267,15 +271,10 @@
       if (!S.out[id] && rng() < risk) { var inj = hurt(); S.out[id] = inj[1]; S.why[id] = inj[0]; m.hurt.push(pp.n + ' · ' + inj[0] + ' · ' + inj[1] + '경기'); }
       S.st[id] = Math.max(25, Math.round(S.st[id] - cost * m.played[id] / 90));
     });
-    var rec = REC[S.mode] + (S.train === 'rest' ? 7 : S.train === 'grow' ? -4 : 0);
+    var rec = REC[S.mode];
     S.squad.forEach(function (id) { S.st[id] = Math.min(100, S.st[id] + rec); });
-    /* 훈련 중 부상: 회복 주간이 아니면 가끔 한 명 */
-    if (rng() < (S.train === 'rest' ? .03 : .08)) { var fit = S.squad.filter(function (id) { return !S.out[id]; }); if (fit.length > 14) { var tid = fit[Math.floor(rng() * fit.length)], ti2 = hurt(true); S.out[tid] = ti2[1]; S.why[tid] = ti2[0]; m.hurt.push(P(tid).n + ' · 훈련 중 ' + ti2[0] + ' · ' + ti2[1] + '경기'); } }
-    moodAfter(m, win, !win && gf < ga);
+    moodAfter(m, win, !win && gf < ga); S.wk = null;
     m.grew = [];
-    if (S.train === 'grow') squad().filter(function (p) { return MK.age(p) <= 23 && p.o < 90; }).forEach(function (p) {
-      if (rng() < .1) { S.dev[p.id] = (S.dev[p.id] || 0) + 1; delete PC[p.id]; m.grew.push(p.n); }
-    });
 
     if (S.mode === 'kr') {
       var k = S.kr;
@@ -359,8 +358,57 @@
     if (o.miss) s += '<p><i>결장</i>' + o.miss.slice(0, 6).map(function (x) { return h(x.n) + '(' + x.w + ')'; }).join(', ') + (o.miss.length > 6 ? ' 외 ' + (o.miss.length - 6) + '명' : '') + '</p>';
     return s + '</div>';
   }
-  var TRAIN = [['rest', '회복'], ['att', '공격 전술'], ['def', '수비 전술'], ['sp', '세트피스'], ['grow', '개인 기량']];
-  var TRAIN_SAY = { rest: '체력이 더 빨리 돌아옵니다.', att: '다음 경기 득점 기회가 조금 늘어납니다.', def: '다음 경기 실점 위험이 조금 줄어듭니다.', sp: '다음 경기 세트피스 공격과 수비가 좋아집니다.', grow: '23살 이하 선수가 가끔 성장합니다. 대신 체력이 덜 돌아옵니다.' };
+  /* 경기 전 나흘 훈련 계획. 부하(LOAD)가 쌓이거나 경기 전날 고강도, 쉬는 날 없는 계획은 훈련 부상을 부른다 */
+  var TRAIN = [['off', '휴식'], ['rest', '회복'], ['att', '공격 전술'], ['def', '수비 전술'], ['sp', '세트피스'], ['grow', '개인 기량'], ['fit', '체력(고강도)']];
+  var LOAD = { off: 0, rest: 1, att: 2, def: 2, sp: 1, grow: 2, fit: 3 }, STD = { off: 5, rest: 3, att: -1.5, def: -1.5, sp: 0, grow: -1.5, fit: -4 }, DAYS = ['D-4', 'D-3', 'D-2', 'D-1'];
+  function plan4() { var w = wk(); if (!w.plan) w.plan = [null, null, null, null]; return w.plan; }
+  function tn(k) { var w = wk(); return w.train && w.plan ? w.plan.filter(function (x) { return x === k; }).length : 0; }
+  function fitK() { return 1 - .1 * Math.min(2, tn('fit')); }
+  function trName(k) { var n = ''; TRAIN.forEach(function (t) { if (t[0] === k) n = t[1]; }); return n; }
+  function runTraining() {
+    var w = wk(), pl = plan4(), L = 0, dst = 0, i, rep = { warn: [], hurt: [], lazy: [], sharp: [], grew: [] };
+    pl.forEach(function (k) { L += LOAD[k]; dst += STD[k]; });
+    var fitIds = S.squad.filter(function (id) { return !S.out[id]; }), avg = 0; fitIds.forEach(function (id) { avg += S.st[id]; }); avg /= Math.max(1, fitIds.length);
+    var risk = .03 + .035 * Math.max(0, L - 7);
+    if (L > 7) rep.warn.push('훈련량이 많았습니다');
+    if (pl[3] === 'fit') { risk += .1; rep.warn.push('경기 전날 고강도 훈련을 했습니다'); }
+    for (i = 1; i < 4; i++) if (pl[i] === 'fit' && pl[i - 1] === 'fit') { risk += .07; rep.warn.push('고강도 훈련을 이틀 연속 했습니다'); break; }
+    if (pl.indexOf('off') < 0 && pl.indexOf('rest') < 0) { risk += .05; rep.warn.push('쉬는 날이 하루도 없었습니다'); }
+    if (avg < 75 && L >= 8) { risk += .06; rep.warn.push('지친 선수단에 무리한 훈련이었습니다'); }
+    fitIds.forEach(function (id) { S.st[id] = Math.max(25, Math.min(100, Math.round(S.st[id] + dst))); });
+    for (i = 0; i < 2; i++) if (fitIds.length > 14 && rng() < risk - i * .12) {
+      var cand = fitIds.filter(function (id) { return !S.out[id]; }).sort(function (a, b) { return S.st[a] - S.st[b]; }), tid = cand[Math.floor(rng() * rng() * cand.length)], inj = hurt(risk < .15);   /* 지친 선수가 더 잘 다친다 */
+      S.out[tid] = inj[1]; S.why[tid] = inj[0]; rep.hurt.push(P(tid).n + ' · ' + inj[0] + ' · ' + inj[1] + '경기');
+    }
+    var ng = tn0(pl, 'grow'); if (ng) squad().filter(function (p) { return MK.age(p) <= 23 && p.o < 90 && !S.out[p.id]; }).forEach(function (p) { if (rng() < .05 * ng) { S.dev[p.id] = (S.dev[p.id] || 0) + 1; delete PC[p.id]; rep.grew.push(p.n); } });
+    /* 훈련 태도: 기분이 나쁜 선수일수록 대충 한다 */
+    S.lazy = {}; S.sharp = {};
+    if (pl.some(function (k) { return k !== 'off'; })) fitIds.forEach(function (id) {
+      if (S.out[id]) return; var pp = P(id), e = 62 + (mor(id) - 70) * .5 + (temper(pp) === 'pro' ? 10 : 0) + (rng() - .5) * 56 - (L >= 9 ? 8 : 0);
+      if (e < 38) { S.lazy[id] = 1; rep.lazy.push(pp.n); } else if (e > 90) { S.sharp[id] = 1; rep.sharp.push(pp.n); }
+    });
+    w.rep = rep; w.train = true; w.L = L;
+    S.xi = S.xi.filter(function (id) { return true; }); fixXI(false);
+  }
+  function tn0(pl, k) { return pl.filter(function (x) { return x === k; }).length; }
+  function trainBox() {
+    var w = wk(), pl = plan4(), s = '<div class="box"><h3>경기 전 훈련 계획</h3>';
+    if (!w.train) {
+      DAYS.forEach(function (d, i) { s += '<div class="tday"><b>' + d + '</b><div class="chips">' + TRAIN.map(function (t) { return '<button class="chip' + (pl[i] === t[0] ? ' on' : '') + '" data-act="plan" data-d="' + i + '" data-v="' + t[0] + '" aria-pressed="' + (pl[i] === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div></div>'; });
+      var left = pl.filter(function (x) { return !x; }).length;
+      return s + '<p class="fine">나흘을 모두 정해야 합니다. 고강도를 몰아 하거나 경기 전날 무리하면 훈련 중 부상이 납니다.</p><button class="btn" data-act="trainrun"' + (left ? ' aria-disabled="true" style="opacity:.45"' : '') + '>' + (left ? left + '일 남음' : '훈련 진행') + '</button></div>';
+    }
+    var r = w.rep || { warn: [], hurt: [], lazy: [], sharp: [], grew: [] };
+    s += '<p class="fine">' + pl.map(function (k, i) { return DAYS[i] + ' ' + trName(k); }).join(' · ') + '</p><h3>훈련 보고</h3>';
+    r.warn.forEach(function (x) { s += '<p class="no">⚠ ' + x + '</p>'; });
+    r.hurt.forEach(function (x) { s += '<p class="no">훈련 중 부상: ' + h(x) + ' 결장</p>'; });
+    if (r.lazy.length) s += '<p class="no">😒 훈련 불성실: ' + h(r.lazy.join(', ')) + ' — 이번 경기 몸이 무겁습니다. 선발에서 빼도 불만을 갖지 않습니다.</p>';
+    if (r.sharp.length) s += '<p class="ok">🔥 훈련 최고: ' + h(r.sharp.join(', ')) + '</p>';
+    if (r.grew.length) s += '<p class="ok">성장: ' + h(r.grew.join(', ')) + ' · 능력치 +1</p>';
+    if (!r.warn.length && !r.hurt.length && !r.lazy.length) s += '<p class="ok">큰 문제 없이 마쳤습니다.</p>';
+    return s + '</div>';
+  }
+  var TRAIN_SAY_OLD = { rest: '체력이 더 빨리 돌아옵니다.', att: '다음 경기 득점 기회가 조금 늘어납니다.', def: '다음 경기 실점 위험이 조금 줄어듭니다.', sp: '다음 경기 세트피스 공격과 수비가 좋아집니다.', grow: '23살 이하 선수가 가끔 성장합니다. 대신 체력이 덜 돌아옵니다.' };
 
   /* ───── 이적 시장 (맨유 시즌: 개막 전 · 19라운드 뒤) ───── */
   function mktOpen() { return S.mode === 'mu' && !S.end && (S.mu.rd === 0 || S.mu.rd === 19); }
@@ -414,7 +462,7 @@
     var t = T(), nm = nextMatch(), s = bar(t.name, S.mode === 'mu' ? (S.mu.rd) + ' / 38 경기' : STAGE[S.kr.stage]);
     s += oppCard(nm, true);
     if (mktOpen()) s += '<button class="card mkt" data-act="go" data-scr="market"><span class="tag">이적 시장 열림</span><b>예산 ' + MK.money(S.mu.cash) + '</b><small>스카우트 추천을 보고 영입하거나 선수를 팝니다. 다음 경기를 치르면 닫힙니다.</small></button>';
-    s += '<div class="box"><h3>이번 주 훈련</h3><div class="chips">' + TRAIN.map(function (t) { return '<button class="chip' + (S.train === t[0] ? ' on' : '') + '" data-act="train" data-v="' + t[0] + '" aria-pressed="' + (S.train === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><p class="fine">' + TRAIN_SAY[S.train] + '</p></div>';
+    s += trainBox();
     s += moodBox();
     var tired = squad().filter(function (p) { return S.st[p.id] < 70 || S.out[p.id]; }).sort(function (a, b) { return S.st[a.id] - S.st[b.id]; }).slice(0, 6);
     if (tired.length) {
@@ -430,7 +478,7 @@
       S.log.slice(-5).reverse().forEach(function (x) { s += '<li><span>' + h(x.label) + '</span><b>' + h(x.opp) + '</b><em class="' + (x.gf > x.ga || x.win ? 'w' : x.gf < x.ga || x.pk ? 'l' : 'd') + '">' + x.gf + ':' + x.ga + (x.pk ? ' (PK ' + x.pk[0] + ':' + x.pk[1] + ')' : '') + '</em></li>'; });
       s += '</ul></div>';
     }
-    return s + '<footer class="dock"><button class="btn" data-act="go" data-scr="lineup">선발 짜기</button></footer>';
+    return s + '<footer class="dock"><button class="btn" data-act="go" data-scr="lineup"' + (wk().train ? '' : ' aria-disabled="true" style="opacity:.45"') + '>' + (wk().train ? '선발 짜기' : '먼저 훈련을 진행하세요') + '</button></footer>';
   }
 
   /* 운동장 위 이름표: 길면 줄인다(Heung-Min Son → Heung-Min, M. Fernández-Pardo → Fernández-Pardo) */
@@ -460,7 +508,7 @@
     s += '<div class="roles"><span>역할</span>' + MG.ROLES[role].map(function (o) { return '<button class="chip' + (o[0] === rk ? ' on' : '') + '" data-act="role" data-i="' + i + '" data-v="' + o[0] + '" aria-pressed="' + (o[0] === rk) + '">' + o[1] + '</button>'; }).join('') + '</div><p class="fine">숫자는 이 자리 · 이 역할에서의 점수입니다. 역할을 바꾸면 달라집니다.</p><div class="list">';
     list.forEach(function (p) {
       var inXI = S.xi.indexOf(p.id) >= 0, out = S.out[p.id] > 0, f = MG.fit(p, role), sc = Math.round(MG.slotVal(p, role, rk) * f);
-      s += '<button class="prow' + (p.id === cur ? ' on' : '') + '" data-act="' + (live ? 'subin' : 'put') + '" data-i="' + i + '" data-id="' + p.id + '"' + (out || (live && p.id === cur) ? ' disabled' : '') + '><span class="pos' + (f < .9 ? ' off' : '') + '">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num' + (sc > p.o + 1 ? ' up' : sc < p.o - 3 ? ' dn' : '') + '">' + sc + '</span><span class="st ' + stCls(S.st[p.id]) + '">' + (out ? (S.why[p.id] || '부상') + ' ' + S.out[p.id] + '경기' : '체력 ' + S.st[p.id] + ' · ' + mood(p.id)[0] + ' ' + mood(p.id)[1]) + '</span><span class="chk">' + (p.id === cur ? '지금' : inXI ? '선발' : '') + '</span>' + attrLine(p) + '</button>';
+      s += '<button class="prow' + (p.id === cur ? ' on' : '') + '" data-act="' + (live ? 'subin' : 'put') + '" data-i="' + i + '" data-id="' + p.id + '"' + (out || (live && p.id === cur) ? ' disabled' : '') + '><span class="pos' + (f < .9 ? ' off' : '') + '">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num' + (sc > p.o + 1 ? ' up' : sc < p.o - 3 ? ' dn' : '') + '">' + sc + '</span><span class="st ' + stCls(S.st[p.id]) + '">' + (out ? (S.why[p.id] || '부상') + ' ' + S.out[p.id] + '경기' : '체력 ' + S.st[p.id] + ' · ' + mood(p.id)[0] + ' ' + mood(p.id)[1] + (S.lazy && S.lazy[p.id] ? ' · 😒 훈련 불성실' : S.sharp && S.sharp[p.id] ? ' · 🔥 훈련 최고' : '')) + '</span><span class="chk">' + (p.id === cur ? '지금' : inXI ? '선발' : '') + '</span>' + attrLine(p) + '</button>';
     });
     return s + '</div></div>';
   }
@@ -476,7 +524,7 @@
     var s = bar(half ? '경기 중 전술' : '전술', nm.label + ' · ' + nm.opp.n);
     s += '<details class="scout"' + (S.scoutOpen ? ' open' : '') + '><summary><b>' + h(nm.opp.n) + ' 분석</b><span>' + MG.WEAK[nm.opp.weak] + '</span></summary>' + oppCard(nm, true) + '</details>';
     s += '<div class="presets"><span>한 번에</span>' + MG.PRESETS.map(function (p, i) { return '<button class="chip" data-act="preset" data-i="' + i + '">' + p[0] + '</button>'; }).join('') + '</div>';
-    s += '<div class="tabs" role="tablist">' + MG.TABS.map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === tab) + '" class="tab' + (t[0] === tab ? ' on' : '') + '" data-act="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    s += '<div class="tabs" role="tablist">' + MG.TABS.map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === tab) + '" class="tab' + (t[0] === tab && (half || wk().tabs[t[0]]) ? ' on' : '') + '" data-act="tab" data-t="' + t[0] + '">' + t[1] + (!half && wk().tabs[t[0]] ? ' ✓' : '') + '</button>'; }).join('') + '</div>';
     s += '<div class="bdwrap">' + BD.tactic({ form: F(), tac: S.tac, opp: nm.opp, tab: tab, roles: roleList() }) + '<p>' + BD.HINT[tab] + '</p></div>';
     MG.TAC[tab].forEach(function (q) {
       s += '<div class="q"><h3>' + q.q + '</h3><div class="opts n' + q.o.length + '">' + q.o.map(function (o) { return '<button class="opt' + (S.tac[q.k] === o[0] ? ' on' : '') + '" data-act="tac" data-k="' + q.k + '" data-v="' + o[0] + '" aria-pressed="' + (S.tac[q.k] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
@@ -484,7 +532,7 @@
     s += '<div class="sum">' + MG.TABS.map(function (t) { return '<p><b>' + t[1] + '</b>' + MG.TAC[t[0]].map(function (q) { var l = ''; q.o.forEach(function (o) { if (o[0] === S.tac[q.k]) l = o[1]; }); return l; }).join(' · ') + '</p>'; }).join('') + '</div>';
     s += '<p class="fine">앞에서 압박하거나 즉시 압박을 쓰면 체력이 더 빨리 떨어집니다. 전술은 다음 경기에도 그대로 남습니다.</p>';
     if (half) return s + '<footer class="dock"><button class="btn" data-act="go" data-scr="live">경기로 돌아가기</button></footer>';
-    return s + '<footer class="dock two"><button class="btn ghost" data-act="go" data-scr="lineup">선발 다시</button><button class="btn" data-act="kick">경기 시작</button></footer>';
+    return s + '<footer class="dock two"><button class="btn ghost" data-act="go" data-scr="lineup">선발 다시</button><button class="btn" data-act="kick"' + (tabsLeft() ? ' aria-disabled="true" style="opacity:.45"' : '') + '>' + (tabsLeft() ? '탭 ' + (4 - tabsLeft()) + '/4 확인' : '경기 시작') + '</button></footer>';
   }
 
   function evLi(e) { return '<li class="' + (e.us ? 'us' : 'them') + (e.t ? ' min' : '') + '"><b>' + e.m + '′</b><span>' + h(e.text) + (e.sp ? '<i class="spt">세트피스</i>' : '') + '</span></li>'; }
@@ -635,7 +683,7 @@
     else if (a === 'again') { var md = S.mode; wipe(); newGame(md); }
     else if (a === 'toggle') { i = S.squad.indexOf(id); if (i >= 0) S.squad.splice(i, 1); else if (S.squad.length < T().pick) S.squad.push(id); save(); var y = window.scrollY; render(); window.scrollTo(0, y); }
     else if (a === 'confirm') { begin(); save(); render(); }
-    else if (a === 'go') { S.scr = b.getAttribute('data-scr'); save(); render(); }
+    else if (a === 'go') { if (b.getAttribute('data-scr') === 'lineup' && S.scr === 'hub' && !(S.m && !S.m.done) && !wk().train) { toast('경기 전 훈련 계획을 먼저 진행해 주세요'); return; } S.scr = b.getAttribute('data-scr'); save(); render(); }
     else if (a === 'form') { S.form = b.getAttribute('data-f'); S.pos = null; S.roles = []; fixXI(true); save(); render(); }
     else if (a === 'auto') { fixXI(true); save(); render(); }
     else if (a === 'slot') { closeSheet(); app.insertAdjacentHTML('beforeend', sheet(+b.getAttribute('data-i'))); }
@@ -648,15 +696,16 @@
     else if (a === 'close') { closeSheet(); }
     else if (a === 'put') { i = +b.getAttribute('data-i'); var j = S.xi.indexOf(id); if (j >= 0) S.xi[j] = S.xi[i]; S.xi[i] = id; save(); render(); }
     else if (a === 'tac') { S.tac[b.getAttribute('data-k')] = b.getAttribute('data-v'); if (S.m && !S.m.done) S.m.dirty = true; save(); var y2 = window.scrollY; render(); window.scrollTo(0, y2); }
-    else if (a === 'tab') { S.tab = b.getAttribute('data-t'); save(); var y3 = window.scrollY; render(); window.scrollTo(0, y3); }
+    else if (a === 'tab') { S.tab = b.getAttribute('data-t'); if (!(S.m && !S.m.done)) wk().tabs[S.tab] = 1; save(); var y3 = window.scrollY; render(); window.scrollTo(0, y3); }
     else if (a === 'preset') { var pz = MG.PRESETS[+b.getAttribute('data-i')][1]; for (var kk in pz) S.tac[kk] = pz[kk]; if (S.m && !S.m.done) S.m.dirty = true; save(); var y4 = window.scrollY; render(); window.scrollTo(0, y4); }
-    else if (a === 'kick') kick();
+    else if (a === 'kick') { if (tabsLeft()) { toast('공격 · 수비 · 전환 · 세트피스 탭을 모두 눌러 확인해 주세요'); return; } kick(); }
     else if (a === 'chat') { chat(b.getAttribute('data-id'), b.getAttribute('data-v')); render(); }
     else if (a === 'talk') { if (!S.m.talk) talk(b.getAttribute('data-v')); panel(); }
     else if (a === 'mood') { S.m.mood = b.getAttribute('data-v'); S.m.dirty = true; save(); panel(); }
     else if (a === 'next') { S.scr = S.end ? 'end' : 'hub'; S.m = null; save(); render(); }
     else if (a === 'share') share();
-    else if (a === 'train') { S.train = b.getAttribute('data-v'); save(); var y5 = window.scrollY; render(); window.scrollTo(0, y5); }
+    else if (a === 'plan') { if (!wk().train) { plan4()[+b.getAttribute('data-d')] = b.getAttribute('data-v'); save(); var y5 = window.scrollY; render(); window.scrollTo(0, y5); } }
+    else if (a === 'trainrun') { if (wk().train) return; if (plan4().some(function (x) { return !x; })) { toast('나흘 훈련을 모두 정해 주세요'); return; } runTraining(); save(); var y6 = window.scrollY; render(); window.scrollTo(0, y6); }
     else if (a === 'mtab') { S.mtab = b.getAttribute('data-t'); render(); }
     else if (a === 'target') app.insertAdjacentHTML('beforeend', targetSheet(+b.getAttribute('data-i')));
     else if (a === 'sellask') app.insertAdjacentHTML('beforeend', sellSheet(id));
