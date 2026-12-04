@@ -135,11 +135,21 @@
       if (e.res === 'save') st.sot[i]++;
       if ((e.res === 'save' && rng() < .3) || (e.res === 'block' && rng() < .45)) st.ck[i]++;
       e.text = e.us ? SHOT_US[e.res].replace('{s}', who || '우리') : SHOT_OP[e.res].replace('{g}', P(S.xi[0]).n);
-      if (e.res === 'save' || e.res === 'post') show(e);
+      if ((e.res === 'save' || e.res === 'post') && !(e.us && manual() && !fast() && PT)) show(e);
     } else if (e.t === 'foul') st.fl[i]++;
     else if (e.t === 'yc') { st.fl[i]++; st.yc[i]++; e.text = (e.us ? who : '상대') + ' 경고'; show(e); }
     else if (e.t === 'off') st.off[i]++;
-    if (!fast() && PT && e.t === 'shot' && (e.res === 'save' || e.res === 'post' || rng() < .3)) PT.event(e);   /* 화면으로는 유효 슛 · 골대, 그리고 빗나간 슛 · 블록의 일부 */
+    if (!fast() && PT && e.t === 'shot' && (e.res === 'save' || e.res === 'post' || rng() < .3)) { if (e.us && manual()) { e.play = true; e.label = who; e.done = function (r) { playDone(e, r); }; } PT.event(e); }   /* 화면으로는 유효 슛 · 골대, 그리고 빗나간 슛 · 블록의 일부 */
+  }
+  /* 직접 플레이: 우리 기회는 조작한 결과가 그대로 기록된다 */
+  function manual() { return false; }   /* 조작 없음: 감독만 한다(사용자 결정) */
+  function playDone(e, r) {
+    var m = S.m; if (!m || m.done) return; var st = m.st, who = e.who && P(e.who) ? P(e.who).n : '우리';
+    if (e.t) { if (e.res === 'save') st.sot[0]--; }   /* 미리 적어 둔 결과를 걷는다 */
+    else m.sh++;
+    if (r === 'goal') { m.gf++; st.sot[0]++; var g = { m: e.m, us: true, who: e.who, k: e.k }; m.ev.push(g); var tl = document.getElementById('tl'); if (tl) tl.insertAdjacentHTML('afterbegin', evLi(g)); }
+    else { if (r === 'save') st.sot[0]++; var x = { m: e.m, us: true, t: 'shot', res: r, who: e.who }; x.text = r === 'lost' ? who + '의 공격이 끊겼습니다' : SHOT_US[r].replace('{s}', who); if (r !== 'wide') show(x); }
+    save(); paintLive(r === 'goal');
   }
   function show(e) { var m = S.m; (m.mv || (m.mv = [])).push(e); var tl = document.getElementById('tl'); if (tl) tl.insertAdjacentHTML('afterbegin', evLi(e)); }
   function kick() {
@@ -152,8 +162,9 @@
   /* 지금 선발 · 전술 · 역할 · 분위기로 앞으로 len 분을 셈한다 */
   function seg(len) {
     var m = S.m, xi = liveXI(), r = MG.ratings(xi), pl = MG.plan(r, m.opp, S.tac, m.home, roleList());
-    var tired = r.stam < 66, x = MG.playSeg(pl, xi, m.min, len, m.mood, tired, rng);
     if (S.train === 'att') pl.lf *= 1.05; else if (S.train === 'def') pl.la *= .95; else if (S.train === 'sp') { pl.sf *= 1.18; pl.sa *= .88; }
+    if (m.talk && m.min >= 45) { pl.lf *= 1 + m.talk.eff; pl.la *= 1 - m.talk.eff * .8; }
+    var tired = r.stam < 66, x = MG.playSeg(pl, xi, m.min, len, m.mood, tired, rng);
     m.r = r; m.pl = pl; if (tired) m.tired = true;
     m.q = x.ev.concat(minors(x, len, pl)).sort(function (a, b) { return a.m - b.m; }); m.xg += x.xg; m.xgA += x.xgA;
     m.poss = Math.round((m.poss * m.min + pl.poss * len) / (m.min + len));
@@ -162,6 +173,7 @@
     var m = S && S.m; if (!m || m.done || m.pause || S.scr !== 'live') return;
     if (!m.st) m.st = newSt(); if (!m.mv) m.mv = [];
     if (!fast() && PT && PT.busy()) return;   /* 장면이 끝날 때까지 시계를 세운다 */
+    if (m.min >= 90) { endMatch(); return; }
     if (m.min % 15 === 0 && m.simTo !== m.min) { seg(15); m.simTo = m.min; }
     m.min++;
     S.xi.forEach(function (id) { m.played[id] = (m.played[id] || 0) + 1; });
@@ -169,13 +181,14 @@
     while (m.q.length && m.q[0].m <= m.min) {
       var e = m.q.shift();
       if (e.t) { minor(e); continue; }
+      if (e.us && manual() && !fast() && PT) { e.play = true; e.label = e.who && P(e.who) ? P(e.who).n : ''; (function (e1) { e1.done = function (r) { playDone(e1, r); }; })(e); PT.event(e); continue; }
       m.ev.push(e); if (e.us) { m.gf++; m.sh++; m.st.sot[0]++; } else { m.ga++; m.shA++; m.st.sot[1]++; } hit = true;
       var tl = document.getElementById('tl'); if (tl) tl.insertAdjacentHTML('afterbegin', evLi(e));
       if (!fast() && PT) { e.label = e.us && e.who && P(e.who) ? P(e.who).n : ''; PT.event(e); }
     }
     paintLive(hit);
     if (m.min === 45 && !m.ht) { m.ht = true; m.pause = true; save(); panel(); }
-    else if (m.min >= 90) endMatch();
+    else if (m.min >= 90 && (fast() || !PT || !PT.busy())) endMatch();
   }
   function fast() { return quiet || window.__mgFast; }
   function endMatch() {
@@ -453,10 +466,33 @@
       PT.pause(m.pause);
     }
   }
+  /* 하프타임 팀 토크: 같은 말도 상황(이기는 중 · 지는 중 · 기대치)과 선수 성격에 따라 다르게 먹힌다 */
+  var TALK = [['praise', '잘하고 있다'], ['calm', '침착하게 하자'], ['push', '더 할 수 있다'], ['angry', '이게 뭐냐']];
+  var TALK_BASE = { praise: [-2, 0, 2], calm: [0, 1, 1], push: [1, 2, 0], angry: [2, 0, -3] };
+  function temper(pp) { var hsh = 0, i, id = String(pp.id); for (i = 0; i < id.length; i++) hsh = (hsh * 31 + id.charCodeAt(i)) % 97; return MK.age(pp) <= 21 && hsh % 3 ? 'shy' : hsh % 3 === 0 ? 'fiery' : hsh % 3 === 1 ? 'pro' : 'shy'; }
+  function talk(k) {
+    var m = S.m, d = m.gf - m.ga, gap = m.r ? m.r.avg - (m.opp.att + m.opp.def) / 2 : 0, exp = gap > 2 ? 1 : gap < -2 ? -1 : 0, perf = d - exp * .6, band = perf > .4 ? 2 : perf < -.4 ? 0 : 1, sum = 0;
+    var list = S.xi.map(function (id) {
+      var pp = P(id), tp = temper(pp), v = TALK_BASE[k][band];
+      if (band === 2 && d >= 2) v = k === 'praise' ? -1 : k === 'push' ? 1 : v;   /* 크게 앞설 때 칭찬은 방심을 부른다 */
+      if (tp === 'fiery') v += k === 'angry' ? 1 : k === 'calm' ? -1 : 0; else if (tp === 'shy') v += k === 'angry' ? -2 : k === 'praise' ? 1 : 0; else v += k === 'push' ? 1 : 0;
+      v += Math.round((rng() - .5) * 2); sum += v;
+      return { n: pp.n, v: v, t: v >= 2 ? '의욕이 넘칩니다' : v === 1 ? '고개를 끄덕입니다' : v === 0 ? '덤덤합니다' : k === 'angry' ? '위축됐습니다' : k === 'praise' ? '느슨해졌습니다' : '시큰둥합니다' };
+    });
+    var eff = Math.max(-.1, Math.min(.1, sum / list.length / 2 * .08));
+    list.sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); });
+    m.talk = { k: k, eff: eff, list: list.slice(0, 4) }; m.dirty = true; save();
+  }
+  function talkBox() {
+    var m = S.m; if (m.min !== 45) return '';
+    if (!m.talk) return '<h3>팀 토크</h3><div class="opts n2">' + TALK.map(function (o) { return '<button class="opt" data-act="talk" data-v="' + o[0] + '">“' + o[1] + '”</button>'; }).join('') + '</div>';
+    var e = m.talk.eff, nm = ''; TALK.forEach(function (o) { if (o[0] === m.talk.k) nm = o[1]; });
+    return '<h3>팀 토크 · “' + nm + '”</h3><p class="talkres ' + (e > .015 ? 'ok' : e < -.015 ? 'no' : '') + '">' + (e > .04 ? '선수들이 크게 반응했습니다.' : e > .015 ? '분위기가 조금 올라왔습니다.' : e < -.04 ? '라커룸 분위기가 가라앉았습니다.' : e < -.015 ? '몇몇이 좋지 않게 받아들였습니다.' : '별다른 반응이 없습니다.') + '</p><ul class="talkl">' + m.talk.list.map(function (x) { return '<li><b>' + h(x.n) + '</b><span class="' + (x.v > 0 ? 'ok' : x.v < 0 ? 'no' : '') + '">' + x.t + '</span></li>'; }).join('') + '</ul>';
+  }
   function panel() {
     var m = S.m, el = document.getElementById('after'); if (!el) return;
     el.innerHTML = '<div class="box half"><h3>' + (m.min === 45 ? '하프타임' : m.min + '분') + ' · 지시</h3><div class="opts">' + MOOD.map(function (o) { return '<button class="opt' + (m.mood === o[0] ? ' on' : '') + '" data-act="mood" data-v="' + o[0] + '" aria-pressed="' + (m.mood === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>'
-      + '<div class="pair"><button class="btn ghost" data-act="go" data-scr="tactics">전술 바꾸기</button><button class="btn ghost" data-act="subopen"' + (m.subs >= 5 ? ' disabled' : '') + '>교체 ' + m.subs + '/5</button></div>'
+      + talkBox() + '<div class="pair"><button class="btn ghost" data-act="go" data-scr="tactics">전술 바꾸기</button><button class="btn ghost" data-act="subopen"' + (m.subs >= 5 ? ' disabled' : '') + '>교체 ' + m.subs + '/5</button></div>'
       + '<button class="btn" data-act="resume2">경기 계속</button></div>';
     paintLive(false);
   }
@@ -562,6 +598,7 @@
     else if (a === 'subopen') { app.insertAdjacentHTML('beforeend', subSheet()); }
     else if (a === 'subin') { i = +b.getAttribute('data-i'); S.m.off.push(S.xi[i]); S.xi[i] = id; S.m.subs++; S.m.dirty = true; save(); closeSheet(); render(); }
     else if (a === 'pause') { S.m.pause = true; save(); panel(); }
+    else if (a === 'auto') { S.auto = !S.auto; save(); b.classList.toggle('on', !S.auto); b.setAttribute('aria-pressed', String(!S.auto)); }
     else if (a === 'spd') { S.spd = +b.getAttribute('data-v'); save(); [].forEach.call(b.parentNode.children, function (c) { c.classList.toggle('on', c === b); }); if (PT) PT.speed(S.spd); if (timer) { clearInterval(timer); timer = setInterval(tick, fast() ? 4 : Math.round(380 / S.spd)); } }
     else if (a === 'resume2') resume();
     else if (a === 'close') { closeSheet(); }
@@ -570,6 +607,7 @@
     else if (a === 'tab') { S.tab = b.getAttribute('data-t'); save(); var y3 = window.scrollY; render(); window.scrollTo(0, y3); }
     else if (a === 'preset') { var pz = MG.PRESETS[+b.getAttribute('data-i')][1]; for (var kk in pz) S.tac[kk] = pz[kk]; if (S.m && !S.m.done) S.m.dirty = true; save(); var y4 = window.scrollY; render(); window.scrollTo(0, y4); }
     else if (a === 'kick') kick();
+    else if (a === 'talk') { if (!S.m.talk) talk(b.getAttribute('data-v')); panel(); }
     else if (a === 'mood') { S.m.mood = b.getAttribute('data-v'); S.m.dirty = true; save(); panel(); }
     else if (a === 'next') { S.scr = S.end ? 'end' : 'hub'; S.m = null; save(); render(); }
     else if (a === 'share') share();

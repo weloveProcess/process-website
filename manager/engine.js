@@ -169,6 +169,7 @@
 
   /* 기대 득점 · 실점(열린 플레이 lf · la, 세트피스 sf · sa)과 국면마다의 «왜».
      home: true 홈 · false 원정 · null 중립 */
+  var TAC_F = .83, TAC_A = 1.17, TAC_UP = 1.25, TAC_DN = 1.7;
   function plan(r, opp, tac, home, roles) {
     var t = fill(tac);
     var lf = BASE * .87 * Math.exp((r.att - opp.def) / DIV), la = BASE * 1.16 * Math.exp((opp.att - r.def) / DIV);
@@ -182,6 +183,7 @@
     function SA(p, m, say, goal) { sa *= m; mark(p, 1 / m, say); if (goal && m > 1) concS.push(goal); }
     if (home === true) { lf *= 1.08; la *= .93; } else if (home === false) { lf *= .95; la *= 1.06; }
     var w = opp.weak, s = opp.strong, b = opp.b || 'M', pr = opp.pr || 'M', at = opp.at || 'W', spw = opp.sp || 'far';
+    var lf0 = lf, la0 = la;
 
     /* ── 공격 ── */
     if (t.build === 'short') {
@@ -314,6 +316,9 @@
 
     var poss = 50 + (r.mid - (opp.att + opp.def) / 2) * .8 + (t.build === 'short' ? 4 : t.build === 'long' ? -4 : 0) + (t.press === 'high' ? 3 : t.press === 'low' ? -5 : 0) + (t.win === 'keep' ? 3 : 0) + (s === 'possession' ? -5 : 0);
     poss = Math.round(Math.max(30, Math.min(70, poss)));
+    /* 전술이 승부를 가른다: 아무 생각 없는 전술은 밑지고, 상대에 맞춘 전술은 크게 번다 */
+    var kf = lf / lf0, ka = la / la0;
+    lf = lf0 * TAC_F * Math.pow(kf, kf >= 1 ? TAC_UP : TAC_DN); la = la0 * TAC_A * Math.pow(ka, ka <= 1 ? TAC_UP : TAC_DN);
     var score = ph.att.v + ph.def.v + ph.tr.v + ph.sp.v;
     return { t: t, at: at, poss: poss, lf: lf, la: la, sf: sf, sa: sa, ph: ph, score: score, goalO: goalO, concO: concO, goalS: goalS, concS: concS };
   }
