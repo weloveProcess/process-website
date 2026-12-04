@@ -6,7 +6,7 @@
 (function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(); else root.MGPitch = f(); })(this, function () {
   var FW = 68, FL = 105, CW = 100, CH = 130, GX = 34, GOAL = 3.66;
   var cv = null, ctx = null, raf = 0, last = 0, T = 0, paused = false, speed = 1, fin = false;
-  var P = [], ball = null, queue = [], mode = 'idle', clip = null, fade = 0, fadeTo = null, pops = [], cam = { x: 34, y: 52, h: 66 }, idle = null, net = 0;
+  var P = [], ball = null, queue = [], mode = 'idle', clip = null, fade = 0, fadeTo = null, pops = [], cam = { x: 34, y: 52, h: 66 }, idle = null, net = 0, trail = [];
   /* tm[0] 우리 · tm[1] 상대: block 수비 블록 높이 · long 긴 패스 · lane 공격 폭 · roles 자리별 역할 */
   var cfg = { poss: .5, colUs: '#d11a2d', colOp: '#f1f3f7', tm: [tmDef(), tmDef()] };
   function tmDef() { return { block: 'mid', cp: false, counter: false, long: false, lane: 'wide', roles: [], line: 0 }; }
@@ -33,6 +33,7 @@
     stop(); if (!host) return;
     cv = document.createElement('canvas'); cv.className = 'pitchcv'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '경기 화면');
     host.innerHTML = ''; host.appendChild(cv);
+    cv.addEventListener('click', function () { if (mode === 'clip' && !fadeTo && fade <= 0) { pops = []; cut(); } });
     var dpr = Math.min(3, window.devicePixelRatio || 1), w = Math.min(host.clientWidth || 320, 420);
     cv.style.width = w + 'px'; cv.style.height = Math.round(w * CH / CW) + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(w * CH / CW * dpr);
     ctx = cv.getContext('2d');
@@ -136,6 +137,7 @@
     var gd = hyp(goal.x - focus.x, goal.y - focus.y) || 1, ux = (goal.x - focus.x) / gd, uy = (goal.y - focus.y) / gd, first = D[0], d1 = dist(first, focus);
     if (hot || d1 < 9) { var gap = mode === 'clip' ? (d1 > 5 ? 1.4 : 2.3) : 4.5; goTo(first, focus.x + ux * gap, focus.y + uy * gap, d1 > 5 ? 7.3 : 4.2); }
     if (mode === 'clip' && D[1]) goTo(D[1], focus.x + ux * 7 + (GX - focus.x) * .08, focus.y + uy * 7, 6.4);
+    if (mode === 'clip') for (var n3 = 2; n3 < 4 && n3 < D.length; n3++) if (dist(D[n3], focus) < 8) goTo(D[n3], focus.x + ux * 4 - uy * (n3 === 2 ? 3.2 : -3.2), focus.y + uy * 4 + ux * (n3 === 2 ? 3.2 : -3.2), 5.8);
     var taken = {};
     team(at).forEach(function (a) {
       if (a.gk || a === carrier || hyp(a.x - goal.x, a.y - goal.y) > 30) return;
@@ -165,7 +167,7 @@
 
   /* ───────── 장면 사이: 뒤에서 공을 돌린다 ───────── */
   function startIdle(first) {
-    mode = 'idle'; clip = null; ball.shot = null; ball.first = null; ball.to = null;
+    trail = []; mode = 'idle'; clip = null; ball.shot = null; ball.first = null; ball.to = null;
     var t = rnd() < cfg.poss ? 0 : 1, at = W(t, 36 + rnd() * 28, 64 + rnd() * 8);
     ball.x = at.x; ball.y = at.y; ball.z = 0; ball.vx = ball.vy = ball.vz = 0; ball.team = t;
     place(1 - t, ball, false); place(t, ball, true);
@@ -196,22 +198,42 @@
     function X(d) { return 50 + d * s; }
     function at(p, px, py) { var w = W(t, px, py); p.x = w.x; p.y = w.y; p.vx = p.vy = 0; }
     function run(p, px, py, sp, after) { p.job = { go: W(t, px, py), sp: sp || 6.5, after: after || 0 }; }
-    mode = 'clip'; ball.shot = null; ball.first = null; ball.to = null; ball.z = 0; ball.vx = ball.vy = ball.vz = 0; pops = [];
+    trail = []; mode = 'clip'; ball.shot = null; ball.first = null; ball.to = null; ball.z = 0; ball.vx = ball.vy = ball.vz = 0; pops = [];
     function setup(bx, by, holder, their) {
       var w = W(t, bx, by); ball.x = w.x; ball.y = w.y;
       if (their) { ball.team = 1 - t; place(t, ball, false); place(1 - t, ball, true); } else { ball.team = t; place(1 - t, ball, false); place(t, ball, true); }
       at(holder, bx, by); give(holder);
     }
+    var v = Math.floor(rnd() * 3), jx = (rnd() - .5) * 6, jy = (rnd() - .5) * 5;
     if (k === 'cross') {
       a = byRole(t, ['CM', 'DM', 'AM']); b = byRole(t, ['W', 'FB'], s, [a]); c = byRole(t, ['ST', 'AM', 'W'], 0, [a, b]);
-      setup(X(-6), 56, a);
-      B = [{ p: a, wait: .9, to: b, at: [X(41), 41] }, { p: b, carry: [X(43), 14], sp: 7.2 }, { p: b, wait: .05, to: c, at: [X(5), 8.5], lob: 1, first: 1 }, { p: c, shot: 1, head: 1 }];
-      run(c, X(-3), 17, 5.5); used = [a, b, c];
+      setup(X(-6 + jx), 56 + jy, a); used = [a, b, c];
+      if (v === 1) {
+        /* 윙어가 안으로 좁히고, 겹쳐 올라온 풀백이 끝줄에서 낮게 꺾어 준다 */
+        var fb = byRole(t, ['FB', 'CM', 'W'], s, [a, b, c]); used.push(fb); run(fb, X(43), 24, 7.6, .6);
+        B = [{ p: a, wait: .9, to: b, at: [X(34), 38] }, { p: b, carry: [X(27), 31], sp: 5.5 }, { p: b, wait: .05, to: fb, at: [X(42), 15], lead: 1 }, { p: fb, carry: [X(40), 8], sp: 7 }, { p: fb, wait: .05, to: c, at: [X(6), 11] }, { p: c, shot: 1 }];
+        run(c, X(4), 15, 5.5);
+      } else if (v === 2) {
+        /* 일찍 올리는 크로스: 먼 포스트 */
+        B = [{ p: a, wait: .9, to: b, at: [X(40), 36] }, { p: b, carry: [X(41), 30], sp: 5 }, { p: b, wait: .05, to: c, at: [X(-6), 9], lob: 1, first: 1 }, { p: c, shot: 1, head: 1 }];
+        run(c, X(-8), 19, 5.5);
+      } else {
+        B = [{ p: a, wait: .9, to: b, at: [X(41), 41] }, { p: b, carry: [X(43), 14], sp: 7.2 }, { p: b, wait: .05, to: c, at: [X(5), 8.5], lob: 1, first: 1 }, { p: c, shot: 1, head: 1 }];
+        run(c, X(-3), 17, 5.5);
+      }
       team(t).forEach(function (p) { if (p.gk || used.indexOf(p) >= 0) return; if (p.role === 'W') run(p, X(-13), 10, 6.8, 1.5); else if (p.role === 'AM' || p.role === 'ST') run(p, 50, 15, 6, 1.8); else if (p.role === 'CM') run(p, X(9), 23, 5.5, 2); });
     } else if (k === 'through') {
       a = byRole(t, ['DM', 'CM']); b = byRole(t, ['AM', 'CM'], 0, [a]); c = byRole(t, ['ST', 'W'], 0, [a, b]);
-      setup(X(-4), 60, a);
-      B = [{ p: a, wait: .8, to: b, at: [X(3), 43] }, { p: b, carry: [X(2), 37], sp: 4.5 }, { p: b, wait: .05, to: c, at: [X(10), 16], lead: 1 }, { p: c, carry: [X(7), 11.5], sp: 7.4 }, { p: c, shot: 1 }];
+      setup(X(-4 + jx), 60 + jy, a);
+      if (v === 1) {
+        /* 벽 패스: 내려온 공격수에게 주고 돌아 들어간다 */
+        B = [{ p: a, wait: .8, to: b, at: [X(3), 44] }, { p: b, carry: [X(3), 39], sp: 4.5 }, { p: b, wait: .05, to: c, at: [X(6), 29], then: [X(11), 21] }, { p: c, wait: .1, to: b, at: [X(11), 19], lead: 1 }, { p: b, carry: [X(8), 13], sp: 7.2 }, { p: b, shot: 1 }];
+        run(c, X(6), 30, 5);
+      } else if (v === 2) {
+        /* 측면에서 안쪽 채널로 찔러 준다 */
+        var w2 = byRole(t, ['W', 'FB'], s, [a, b, c]);
+        B = [{ p: a, wait: .8, to: w2, at: [X(36), 44] }, { p: w2, carry: [X(33), 36], sp: 5 }, { p: w2, wait: .05, to: c, at: [X(16), 14], lead: 1 }, { p: c, carry: [X(11), 10.5], sp: 7.4 }, { p: c, shot: 1 }];
+      } else B = [{ p: a, wait: .8, to: b, at: [X(3), 43] }, { p: b, carry: [X(2), 37], sp: 4.5 }, { p: b, wait: .05, to: c, at: [X(10), 16], lead: 1 }, { p: c, carry: [X(7), 11.5], sp: 7.4 }, { p: c, shot: 1 }];
     } else if (k === 'counter') {
       a = byRole(t, ['DM', 'CM', 'CB']); b = byRole(t, ['W', 'ST'], s, [a]); c = byRole(t, ['ST', 'AM', 'W'], 0, [a, b]);
       setup(X(-5), 74, a, true); ball.team = t;
@@ -237,11 +259,17 @@
       B = [{ p: a, free: 1, wait: 1.7, to: c, at: [tx, 8], lob: 1, first: 1 }, { p: c, shot: 1, head: 1 }];
     } else {
       a = byRole(t, ['CM', 'DM']); b = byRole(t, ['W', 'FB'], s, [a]); c = byRole(t, ['AM', 'CM', 'ST'], 0, [a, b]);
-      setup(X(-10), 50, a);
-      B = [{ p: a, wait: .8, to: b, at: [X(27), 31] }, { p: b, carry: [X(22), 28], sp: 4.5 }, { p: b, wait: .05, to: c, at: [X(4), 26] }, { p: c, carry: [X(2), 23.5], sp: 3.6 }, { p: c, shot: 1, far: 1 }];
-      run(c, X(6), 29, 5);
+      setup(X(-10 + jx), 50 + jy, a);
+      if (v === 1) {
+        /* 반대로 크게 전환한 뒤 안으로 좁혀 감아 찬다 */
+        var w3 = byRole(t, ['W', 'FB'], -s, [a, b, c]);
+        B = [{ p: a, wait: .8, to: b, at: [X(30), 42] }, { p: b, wait: .5, to: w3, at: [X(-34), 30], lob: 1 }, { p: w3, carry: [X(-19), 23], sp: 6 }, { p: w3, shot: 1, far: 1 }];
+      } else {
+        B = [{ p: a, wait: .8, to: b, at: [X(27), 31] }, { p: b, carry: [X(22), 28], sp: 4.5 }, { p: b, wait: .05, to: c, at: [X(4), 26] }, { p: c, carry: [X(2), 23.5], sp: 3.6 }, { p: c, shot: 1, far: 1 }];
+        run(c, X(6), 29, 5);
+      }
     }
-    clip = { e: e, team: t, B: B, k: 0, w: 0, on: false, end: 0, s: s };
+    clip = { e: e, team: t, B: B, k: 0, w: 0, on: false, end: 0, s: s, wind: 0 };
     cam.x = ball.x; cam.y = ball.y;
   }
   /* 코너킥 배치: 키 큰 선수들이 박스로, 둘은 뒤에 남고, 수비는 골문 앞을 지역으로 지킨다 */
@@ -265,7 +293,14 @@
       else if (dist(p, p.job ? p.job.go : p) < 1.6 || c.w > 6) { p.job = null; next(); }
       return;
     }
-    if (b.shot) { if (b.free ? c.w >= b.wait : (has || (ball.own === null && dist(p, ball) < 1.6) || c.w > 5)) { shoot(p, b); next(); } return; }
+    if (b.shot) {
+      if (c.wind > 0) { c.wind -= dt; if (c.wind <= 0) { p.job = null; shoot(p, b); next(); } return; }
+      if (b.free ? c.w >= b.wait : (has || (ball.own === null && dist(p, ball) < 1.6) || c.w > 5)) {
+        if (b.head || b.free || ball.own !== p) { shoot(p, b); next(); }
+        else { c.wind = .26; p.job = { go: { x: p.x + p.vx * .25, y: p.y + p.vy * .25 }, sp: 2 }; }   /* 디딤발을 놓고 찬다 */
+      }
+      return;
+    }
     if (!(b.free ? dist(p, ball) < 1.6 : has) || c.w < b.wait) return;
     /* 패스 */
     var q = b.to, w = W(c.team, b.at[0], b.at[1]), tf;
@@ -274,6 +309,7 @@
     var dq = dist(q, w), est = b.lob ? clamp(hyp(w.x - ball.x, w.y - ball.y) / 19, .75, 2.3) : hyp(w.x - ball.x, w.y - ball.y) / 14, reach = 1 + 6.2 * Math.max(0, est - .35);
     if (dq > reach) { w = { x: q.x + (w.x - q.x) * reach / dq, y: q.y + (w.y - q.y) * reach / dq }; }
     tf = kick(p, w.x, w.y, b.lob ? 'lob' : 'pass'); ball.to = q; q.job = { recv: w, sp: clamp(dist(q, w) / Math.max(.3, tf - .25), 4, 9.2) };
+    if (b.then) p.job = { go: W(c.team, b.then[0], b.then[1]), sp: 7.6 };
     if (b.first) { var nb = c.B[c.k + 1]; ball.first = function () { shoot(q, nb); c.k++; c.w = 0; c.on = false; }; }
     next();
     function next() { c.k++; c.w = 0; c.on = false; }
@@ -327,7 +363,7 @@
     else if (mode === 'clip' && !fadeTo) clipStep(dt);
     think(dt); move(dt); ballStep(dt);
     /* 카메라: 공을 따라가고, 장면에서는 골문 쪽을 조금 더 보여 준다 */
-    var ch = mode === 'clip' ? 44 : 66, lead = mode === 'clip' ? (clip.team ? 7 : -7) : 0, cw = ch * CW / CH;
+    var ch = mode === 'clip' ? (ball.shot ? 38 : 44) : 66, lead = mode === 'clip' ? (clip.team ? 7 : -7) : 0, cw = ch * CW / CH;
     cam.h += (ch - cam.h) * Math.min(1, dt * 2.5);
     var tx = clamp(ball.x, cw / 2 - 4, FW + 4 - cw / 2), ty = clamp(ball.y + lead, cam.h / 2 - 5, FL + 5 - cam.h / 2); if (cw >= FW + 8) tx = GX;
     cam.x += (tx - cam.x) * Math.min(1, dt * 3.2); cam.y += (ty - cam.y) * Math.min(1, dt * 3.2);
@@ -357,6 +393,8 @@
     /* 공 그림자 */
     c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(ball.x + ball.z * .35, ball.y + .16 + ball.z * .3, .46, .3, 0, 0, 6.3); c.fill();
     P.slice().sort(function (a, b) { return a.y - b.y; }).forEach(player);
+    trail.push({ x: ball.x, y: ball.y - ball.z * .55 }); if (trail.length > 7) trail.shift();
+    if (hyp(ball.vx, ball.vy) > 13 && !ball.own && trail.length > 2) { c.lineCap = 'round'; for (i = 1; i < trail.length; i++) { c.strokeStyle = 'rgba(255,255,255,' + (i / trail.length * .34).toFixed(2) + ')'; c.lineWidth = .16 + i * .07; line(trail[i - 1].x, trail[i - 1].y, trail[i].x, trail[i].y); } c.lineCap = 'butt'; }
     var bz = ball.z, br = .44 + bz * .06;
     c.fillStyle = '#fff'; c.strokeStyle = '#111'; c.lineWidth = .07; c.beginPath(); c.arc(ball.x, ball.y - bz * .55, br, 0, 6.3); c.fill(); c.stroke();
     /* 화면 좌표로 돌아와 글자 */
@@ -380,6 +418,7 @@
     c.save(); c.translate(p.x, p.y); c.scale(1.6, 1.6);   /* 실제 크기로는 휴대폰에서 안 보여서 키워 그린다 */
     c.fillStyle = 'rgba(0,0,0,.26)'; c.beginPath(); c.ellipse(.22, .3, .78, .52, 0, 0, 6.3); c.fill();
     c.rotate(p.face);
+    if (p.job && p.job.dive && v > 3.2) c.scale(1.7, .78);   /* 몸을 날린다 */
     c.fillStyle = p.team ? '#20283a' : '#f4f1ea';
     c.beginPath(); c.ellipse(sw + kk + .1, -.26, .3, .17, 0, 0, 6.3); c.fill(); c.beginPath(); c.ellipse(-sw + .1, .26, .3, .17, 0, 0, 6.3); c.fill();
     c.fillStyle = col; c.strokeStyle = trim; c.lineWidth = .1;

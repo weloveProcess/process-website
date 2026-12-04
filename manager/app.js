@@ -139,7 +139,7 @@
     } else if (e.t === 'foul') st.fl[i]++;
     else if (e.t === 'yc') { st.fl[i]++; st.yc[i]++; e.text = (e.us ? who : '상대') + ' 경고'; show(e); }
     else if (e.t === 'off') st.off[i]++;
-    if (!fast() && PT && e.t === 'shot' && (e.res === 'save' || e.res === 'post')) PT.event(e);   /* 화면으로 보여 주는 것은 유효 슛 · 골대뿐 */
+    if (!fast() && PT && e.t === 'shot' && (e.res === 'save' || e.res === 'post' || rng() < .3)) PT.event(e);   /* 화면으로는 유효 슛 · 골대, 그리고 빗나간 슛 · 블록의 일부 */
   }
   function show(e) { var m = S.m; (m.mv || (m.mv = [])).push(e); var tl = document.getElementById('tl'); if (tl) tl.insertAdjacentHTML('afterbegin', evLi(e)); }
   function kick() {
@@ -435,7 +435,7 @@
   function vLive() {
     var m = S.m;
     return bar(m.label, T().name + ' · ' + m.opp.n) + '<div class="score"><span id="sf">0</span><i>:</i><span id="sa">0</span><p id="clock"></p></div><p class="stat" id="stat"></p>'
-      + '<div class="bdwrap live" id="lb"></div><div class="ctl" id="ctl"><span class="spd" role="group" aria-label="경기 속도">' + [1, 2, 4].map(function (v) { return '<button class="chip' + ((S.spd || 1) === v ? ' on' : '') + '" data-act="spd" data-v="' + v + '">' + v + '배</button>'; }).join('') + '</span><button class="btn ghost" data-act="pause">멈추고 지시하기</button></div><div id="after"></div>'
+      + '<div class="bdwrap live" id="lb"></div><p class="draghint" style="text-align:center;margin:0">주요 장면만 실제 속도로 보여 줍니다. 화면을 누르면 장면을 넘깁니다.</p><div class="ctl" id="ctl"><span class="spd" role="group" aria-label="경기 속도">' + [1, 2, 4].map(function (v) { return '<button class="chip' + ((S.spd || 1) === v ? ' on' : '') + '" data-act="spd" data-v="' + v + '">' + v + '배</button>'; }).join('') + '</span><button class="btn ghost" data-act="pause">멈추고 지시하기</button></div><div id="after"></div>'
       + '<ul class="tl" id="tl">' + m.ev.concat(m.mv || []).sort(function (a, b) { return b.m - a.m; }).map(evLi).join('') + '</ul>';
   }
   function paintLive(hit) {
