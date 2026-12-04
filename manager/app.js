@@ -75,7 +75,49 @@
     if (y >= 24) return x < 28 || x > 72 ? 'W' : 'AM';
     return wide ? 'W' : 'ST';
   }
-  function xiObjs() { var slots = MG.FORMS[F()]; return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: S.st[id] }; }); }
+  /* 선수 기분(0~100, 처음 70): 뛰면 오르고, 주전급이 못 뛰면 빨리 떨어진다. 기분은 경기력에 조금 반영된다 */
+  function mor(id) { if (!S.mor) S.mor = {}; return S.mor[id] == null ? 70 : S.mor[id]; }
+  function morAdd(id, v) { S.mor[id] = Math.max(5, Math.min(100, Math.round(mor(id) + v))); }
+  function mood(id) { var v = mor(id); return v >= 85 ? ['😄', '최고', ''] : v >= 62 ? ['🙂', '좋음', ''] : v >= 45 ? ['😐', '보통', ''] : v >= 28 ? ['😠', '불만', 'mid'] : ['🤬', '폭발 직전', 'low']; }
+  function stEff(id, st) { return Math.max(20, Math.min(100, st + (mor(id) - 70) * .35)); }
+  function standing(id) { var o = squad().slice().sort(function (a, b) { return b.o - a.o; }).map(function (p) { return p.id; }).indexOf(id); return o < 11 ? 'key' : o < 17 ? 'rot' : 'bench'; }
+  var GRIPE = { fiery: '“왜 저를 안 쓰십니까? 이해할 수 없습니다.”', pro: '“기회를 주시면 보여 드리겠습니다.”', shy: '“제가 많이 부족한가요…”' };
+  function moodAfter(m, win, lose) {
+    if (!S.miss) S.miss = {}; if (!S.promise) S.promise = {}; S.talked = {}; m.note = [];
+    var sc = {}; m.ev.forEach(function (e) { if (e.us && e.who) sc[e.who] = 1; });
+    S.squad.forEach(function (id) {
+      var pp = P(id), d = win ? 2 : lose ? -2 : 0, played = (m.played[id] || 0) >= 30;
+      if (S.out[id]) { S.miss[id] = 0; return; }
+      if (played) { S.miss[id] = 0; d += 4; if (sc[id]) { d += 8; m.note.push(['ok', pp.n + ' 😄 골을 넣어 기분이 최고입니다']); } if (S.promise[id]) { d += 6; delete S.promise[id]; m.note.push(['ok', pp.n + ' 🙂 약속대로 뛰게 해 줘 고마워합니다']); } }
+      else {
+        var n = S.miss[id] = (S.miss[id] || 0) + 1, k = standing(id), young = MK.age(pp) <= 21;
+        if (S.promise[id]) { d -= 16; delete S.promise[id]; m.note.push(['no', pp.n + ' 🤬 선발 약속을 어겨 크게 화가 났습니다']); }
+        else if (k === 'key') d -= young ? 4 : 7; else if (k === 'rot') d -= n >= 2 ? (young ? 2 : 4) : 1; else d -= n >= 4 ? 2 : 0;
+        if (mor(id) + d < 45 && mor(id) >= 45) m.note.push(['no', pp.n + ' 😠 뛰지 못해 불만이 쌓였습니다']);
+      }
+      morAdd(id, d);
+    });
+  }
+  function chat(id, k) {
+    var pp = P(id), tp = temper(pp), d, say;
+    if (!S.promise) S.promise = {}; if (!S.talked) S.talked = {};
+    if (k === 'promise') { d = 12; S.promise[id] = 1; say = '“알겠습니다. 다음 경기, 준비하겠습니다.”'; }
+    else if (k === 'fight') { d = tp === 'fiery' ? 9 : tp === 'pro' ? 4 : -7; say = d > 0 ? '“좋습니다. 훈련에서 증명하겠습니다.”' : '“…알겠습니다.” 고개를 숙이고 나갔습니다.'; }
+    else { d = tp === 'shy' ? 9 : tp === 'pro' ? 3 : -5; say = d > 0 ? '“말씀해 주셔서 감사합니다.”' : '“변명은 듣고 싶지 않습니다.”'; }
+    morAdd(id, d); S.talked[id] = 1; save(); toast(pp.n + ' ' + say);
+  }
+  function moodBox() {
+    var bad = squad().filter(function (p) { return !S.out[p.id] && mor(p.id) < 45; }).sort(function (a, b) { return mor(a.id) - mor(b.id); }).slice(0, 4), s;
+    var hi = squad().filter(function (p) { return mor(p.id) >= 85; }).length, lo = squad().filter(function (p) { return mor(p.id) < 45; }).length;
+    s = '<div class="box"><h3>선수단 분위기</h3><p class="fine">😄 ' + hi + '명 · 😠 ' + lo + '명' + (S.promise && Object.keys(S.promise).length ? ' · 선발 약속: ' + Object.keys(S.promise).map(function (id) { return h(P(id).n); }).join(', ') : '') + '</p>';
+    bad.forEach(function (p) {
+      var md = mood(p.id), done = S.talked && S.talked[p.id];
+      s += '<div class="gripe"><p><b>' + md[0] + ' ' + h(p.n) + '</b> <span class="st ' + md[2] + '">' + md[1] + ' · ' + (S.miss && S.miss[p.id] ? S.miss[p.id] + '경기째 못 뜀' : '기분이 가라앉음') + '</span></p><p class="q">' + GRIPE[temper(p)] + '</p>'
+        + (done ? '<p class="fine">이번 주에는 이미 이야기했습니다.</p>' : '<div class="opts">' + [['promise', '다음 경기 선발 약속'], ['fight', '경쟁에서 이겨라'], ['sorry', '사정을 설명한다']].map(function (o) { return '<button class="opt" data-act="chat" data-id="' + p.id + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>') + '</div>';
+    });
+    return s + '</div>';
+  }
+  function xiObjs() { var slots = MG.FORMS[F()]; return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: stEff(id, S.st[id]) }; }); }
   function attrLine(p) { var a = MG.stats(p); return '<span class="attrs">' + MG.ATTR.map(function (x) { return '<i' + (a[x[0]] >= 82 ? ' class="hi"' : a[x[0]] < 60 ? ' class="lo"' : '') + '>' + x[1] + ' ' + a[x[0]] + '</i>'; }).join('') + '</span>'; }
 
   function nextMatch() {
@@ -103,7 +145,7 @@
   /* 경기 중 선발 — 뛴 시간만큼 체력이 빠진 값으로 */
   function liveXI() {
     var m = S.m, slots = MG.FORMS[F()], c = MG.cost(S.tac);
-    return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: Math.max(20, S.st[id] - c * (m.played[id] || 0) / 90) }; });
+    return S.xi.map(function (id, i) { return { p: P(id), role: slots[i][0], k: S.roles[i], st: stEff(id, Math.max(20, S.st[id] - c * (m.played[id] || 0) / 90)) }; });
   }
   /* 경기 통계: [우리, 상대] */
   function newSt() { return { sot: [0, 0], ck: [0, 0], fl: [0, 0], yc: [0, 0], off: [0, 0] }; }
@@ -229,6 +271,7 @@
     S.squad.forEach(function (id) { S.st[id] = Math.min(100, S.st[id] + rec); });
     /* 훈련 중 부상: 회복 주간이 아니면 가끔 한 명 */
     if (rng() < (S.train === 'rest' ? .03 : .08)) { var fit = S.squad.filter(function (id) { return !S.out[id]; }); if (fit.length > 14) { var tid = fit[Math.floor(rng() * fit.length)], ti2 = hurt(true); S.out[tid] = ti2[1]; S.why[tid] = ti2[0]; m.hurt.push(P(tid).n + ' · 훈련 중 ' + ti2[0] + ' · ' + ti2[1] + '경기'); } }
+    moodAfter(m, win, !win && gf < ga);
     m.grew = [];
     if (S.train === 'grow') squad().filter(function (p) { return MK.age(p) <= 23 && p.o < 90; }).forEach(function (p) {
       if (rng() < .1) { S.dev[p.id] = (S.dev[p.id] || 0) + 1; delete PC[p.id]; m.grew.push(p.n); }
@@ -372,6 +415,7 @@
     s += oppCard(nm, true);
     if (mktOpen()) s += '<button class="card mkt" data-act="go" data-scr="market"><span class="tag">이적 시장 열림</span><b>예산 ' + MK.money(S.mu.cash) + '</b><small>스카우트 추천을 보고 영입하거나 선수를 팝니다. 다음 경기를 치르면 닫힙니다.</small></button>';
     s += '<div class="box"><h3>이번 주 훈련</h3><div class="chips">' + TRAIN.map(function (t) { return '<button class="chip' + (S.train === t[0] ? ' on' : '') + '" data-act="train" data-v="' + t[0] + '" aria-pressed="' + (S.train === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><p class="fine">' + TRAIN_SAY[S.train] + '</p></div>';
+    s += moodBox();
     var tired = squad().filter(function (p) { return S.st[p.id] < 70 || S.out[p.id]; }).sort(function (a, b) { return S.st[a.id] - S.st[b.id]; }).slice(0, 6);
     if (tired.length) {
       s += '<div class="box"><h3>몸 상태</h3><div class="chips">';
@@ -416,7 +460,7 @@
     s += '<div class="roles"><span>역할</span>' + MG.ROLES[role].map(function (o) { return '<button class="chip' + (o[0] === rk ? ' on' : '') + '" data-act="role" data-i="' + i + '" data-v="' + o[0] + '" aria-pressed="' + (o[0] === rk) + '">' + o[1] + '</button>'; }).join('') + '</div><p class="fine">숫자는 이 자리 · 이 역할에서의 점수입니다. 역할을 바꾸면 달라집니다.</p><div class="list">';
     list.forEach(function (p) {
       var inXI = S.xi.indexOf(p.id) >= 0, out = S.out[p.id] > 0, f = MG.fit(p, role), sc = Math.round(MG.slotVal(p, role, rk) * f);
-      s += '<button class="prow' + (p.id === cur ? ' on' : '') + '" data-act="' + (live ? 'subin' : 'put') + '" data-i="' + i + '" data-id="' + p.id + '"' + (out || (live && p.id === cur) ? ' disabled' : '') + '><span class="pos' + (f < .9 ? ' off' : '') + '">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num' + (sc > p.o + 1 ? ' up' : sc < p.o - 3 ? ' dn' : '') + '">' + sc + '</span><span class="st ' + stCls(S.st[p.id]) + '">' + (out ? (S.why[p.id] || '부상') + ' ' + S.out[p.id] + '경기' : '체력 ' + S.st[p.id]) + '</span><span class="chk">' + (p.id === cur ? '지금' : inXI ? '선발' : '') + '</span>' + attrLine(p) + '</button>';
+      s += '<button class="prow' + (p.id === cur ? ' on' : '') + '" data-act="' + (live ? 'subin' : 'put') + '" data-i="' + i + '" data-id="' + p.id + '"' + (out || (live && p.id === cur) ? ' disabled' : '') + '><span class="pos' + (f < .9 ? ' off' : '') + '">' + p.p + '</span><b>' + h(p.n) + '</b><span class="num' + (sc > p.o + 1 ? ' up' : sc < p.o - 3 ? ' dn' : '') + '">' + sc + '</span><span class="st ' + stCls(S.st[p.id]) + '">' + (out ? (S.why[p.id] || '부상') + ' ' + S.out[p.id] + '경기' : '체력 ' + S.st[p.id] + ' · ' + mood(p.id)[0] + ' ' + mood(p.id)[1]) + '</span><span class="chk">' + (p.id === cur ? '지금' : inXI ? '선발' : '') + '</span>' + attrLine(p) + '</button>';
     });
     return s + '</div></div>';
   }
@@ -476,8 +520,8 @@
       var pp = P(id), tp = temper(pp), v = TALK_BASE[k][band];
       if (band === 2 && d >= 2) v = k === 'praise' ? -1 : k === 'push' ? 1 : v;   /* 크게 앞설 때 칭찬은 방심을 부른다 */
       if (tp === 'fiery') v += k === 'angry' ? 1 : k === 'calm' ? -1 : 0; else if (tp === 'shy') v += k === 'angry' ? -2 : k === 'praise' ? 1 : 0; else v += k === 'push' ? 1 : 0;
-      v += Math.round((rng() - .5) * 2); sum += v;
-      return { n: pp.n, v: v, t: v >= 2 ? '의욕이 넘칩니다' : v === 1 ? '고개를 끄덕입니다' : v === 0 ? '덤덤합니다' : k === 'angry' ? '위축됐습니다' : k === 'praise' ? '느슨해졌습니다' : '시큰둥합니다' };
+      v += Math.round((rng() - .5) * 2); sum += v; morAdd(id, v * 3);
+      return { n: pp.n, v: v, t: v >= 2 ? '😄 의욕이 넘칩니다' : v === 1 ? '고개를 끄덕입니다' : v === 0 ? '덤덤합니다' : k === 'angry' ? '위축됐습니다' : k === 'praise' ? '느슨해졌습니다' : '시큰둥합니다' };
     });
     var eff = Math.max(-.1, Math.min(.1, sum / list.length / 2 * .08));
     list.sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); });
@@ -524,6 +568,7 @@
     });
     if (m.tired) s += '<p class="no">후반에 체력이 떨어졌습니다. 덜 지친 선수를 쓰거나 압박을 낮춰 보세요.</p>';
     if (m.grew && m.grew.length) s += '<p class="ok">성장: ' + h(m.grew.join(', ')) + ' · 능력치 +1</p>';
+    (m.note || []).forEach(function (x) { s += '<p class="' + x[0] + '">' + h(x[1]) + '</p>'; });
     if (m.hurt.length) m.hurt.forEach(function (x) { s += '<p class="no">부상: ' + h(x) + ' 결장</p>'; });
     s += '</div>';
     return s + '<footer class="dock"><button class="btn" data-act="next">' + (S.end ? '최종 성적 보기' : '다음 경기') + '</button></footer>';
@@ -598,7 +643,6 @@
     else if (a === 'subopen') { app.insertAdjacentHTML('beforeend', subSheet()); }
     else if (a === 'subin') { i = +b.getAttribute('data-i'); S.m.off.push(S.xi[i]); S.xi[i] = id; S.m.subs++; S.m.dirty = true; save(); closeSheet(); render(); }
     else if (a === 'pause') { S.m.pause = true; save(); panel(); }
-    else if (a === 'auto') { S.auto = !S.auto; save(); b.classList.toggle('on', !S.auto); b.setAttribute('aria-pressed', String(!S.auto)); }
     else if (a === 'spd') { S.spd = +b.getAttribute('data-v'); save(); [].forEach.call(b.parentNode.children, function (c) { c.classList.toggle('on', c === b); }); if (PT) PT.speed(S.spd); if (timer) { clearInterval(timer); timer = setInterval(tick, fast() ? 4 : Math.round(380 / S.spd)); } }
     else if (a === 'resume2') resume();
     else if (a === 'close') { closeSheet(); }
@@ -607,6 +651,7 @@
     else if (a === 'tab') { S.tab = b.getAttribute('data-t'); save(); var y3 = window.scrollY; render(); window.scrollTo(0, y3); }
     else if (a === 'preset') { var pz = MG.PRESETS[+b.getAttribute('data-i')][1]; for (var kk in pz) S.tac[kk] = pz[kk]; if (S.m && !S.m.done) S.m.dirty = true; save(); var y4 = window.scrollY; render(); window.scrollTo(0, y4); }
     else if (a === 'kick') kick();
+    else if (a === 'chat') { chat(b.getAttribute('data-id'), b.getAttribute('data-v')); render(); }
     else if (a === 'talk') { if (!S.m.talk) talk(b.getAttribute('data-v')); panel(); }
     else if (a === 'mood') { S.m.mood = b.getAttribute('data-v'); S.m.dirty = true; save(); panel(); }
     else if (a === 'next') { S.scr = S.end ? 'end' : 'hub'; S.m = null; save(); render(); }
