@@ -1,4 +1,4 @@
-const CACHE_NAME = 'process-v3';
+const CACHE_NAME = 'process-v4';
 const ASSETS = [
   './',
   'index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   'manifest.json',
   'icon-192.png',
   'icon-512.png',
+  'img/board-3d.webp',
   'https://fonts.googleapis.com/css2?family=Montserrat:wght@100;200;300;400;600;800;900&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap'
 ];
 
